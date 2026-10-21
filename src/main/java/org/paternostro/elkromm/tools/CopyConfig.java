@@ -23,6 +23,7 @@ import org.apache.commons.cli.help.TextHelpAppendable;
 import org.paternostro.elkromm.ElkrommException;
 import org.paternostro.elkromm.ElkrommFacade;
 import org.paternostro.elkromm.ElkrommFactory;
+import org.paternostro.elkromm.emulator.Config;
 import org.paternostro.elkromm.tools.model.Model;
 import org.paternostro.elkromm.tools.model.actions.ModelActionFactory;
 import org.paternostro.elkromm.tools.model.actions.ModelReader;
@@ -74,10 +75,6 @@ public class CopyConfig {
      */
     public static final int     DEFAULT_PORT = 8030;
     /**
-     * Plant code used when {@code -c} is not given.
-     */
-    public static final int     DEFAULT_PLANT_CODE = 55555555;
-    /**
      * Name of the environment variable that may hold the technician user PIN.
      */
     public static final String  ENV_PIN_NAME = "ELKROMM_PIN";
@@ -109,7 +106,7 @@ public class CopyConfig {
     private static final Option CMDLINE_OPT_PLANT_CODE = Option.builder("c")
                             .longOpt("plant-code")
                             .hasArg()
-                            .desc("plant code (default: " + DEFAULT_PLANT_CODE + ")")
+                            .desc("plant code (default: " + Config.D_PLANT_CODE + ")")
                             .type(Integer.class)
                             .get();
     private static final Option CMDLINE_OPT_PORT = Option.builder("p")
@@ -121,7 +118,7 @@ public class CopyConfig {
     private static final Option CMDLINE_OPT_TECH_PIN = Option.builder("t")
                             .longOpt("tech-pin")
                             .hasArg()
-                            .desc("technician user PIN (if omitted, read from env " + ENV_PIN_NAME + " or prompted)")
+                            .desc("technician user PIN (if omitted, read from env " + ENV_PIN_NAME + " or prompted, default " + Config.D_TECHNICAL_CODE + ")")
                             .type(Integer.class)
                             .get();
     private static final Option CMDLINE_OPT_BACKUP = Option.builder("B")
@@ -292,7 +289,7 @@ public class CopyConfig {
             printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Cannot use standard output more than once");
         }
 
-        int                 plantCode = DEFAULT_PLANT_CODE;
+        int                 plantCode = Integer.parseInt(Config.D_PLANT_CODE);
 
         if (cmd.hasOption(CMDLINE_OPT_PLANT_CODE)) {
             try {
@@ -300,6 +297,11 @@ public class CopyConfig {
             } catch (ParseException e) {
                 logger.error("Error parsing --" + CMDLINE_OPT_PLANT_CODE.getLongOpt() + " parameter", e);
                 printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
+            }
+
+            if (plantCode < 0 || plantCode > 99999999) {
+                logger.error("Wrong plant code specified, expected between 00000000 and 99999999");
+                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong plant code specified, expected between 00000000 and 99999999");
             }
         }
 
@@ -358,17 +360,29 @@ public class CopyConfig {
                 try {
                     pin = Integer.parseInt(System.getenv(ENV_PIN_NAME));
                 } catch (Exception e) {
+                    logger.debug("Error reading PIN from env var " + ENV_PIN_NAME, e);
+
                     if (System.console() != null) {
-                        System.console().printf("Insert technical user PIN: ");
+                        System.console().printf("Insert technical user PIN [" + Config.D_TECHNICAL_CODE + "]: ");
 
-                        try {
-                            pin = Integer.parseInt(new String(System.console().readPassword()));
-                        } catch (Exception e2) {
-                            if (System.getenv(ENV_PIN_NAME) != null) e2.addSuppressed(e); // add only for unparsable PINs
+                        char[]  insertedPin = System.console().readPassword();
 
-                            logger.error("Error reading PIN from console", e2);
-                            throw e2;
+                        if (insertedPin != null) {
+                            String  stringPin = new String(insertedPin);
+
+                            if (!"".equals(stringPin)) {
+                                try {
+                                    pin = Integer.parseInt(new String(insertedPin));
+                                } catch (Exception e2) {
+                                    logger.debug("Error reading PIN from console, using default", e2);
+                                }
+                            }
                         }
+                    }
+
+                    if (pin == -1) {
+                        logger.debug("Using default PIN");
+                        pin = Integer.parseInt(Config.D_TECHNICAL_CODE);
                     }
                 }
             }
@@ -376,6 +390,11 @@ public class CopyConfig {
             if (pin == -1) {
                 logger.error("No PIN specified: use --tech-pin, set " + ENV_PIN_NAME + ", or run without redirecting standard output so that it can be asked");
                 printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "No PIN specified: use --tech-pin, set " + ENV_PIN_NAME + ", or run without redirecting standard output so that it can be asked");
+            }
+
+            if (pin < 0 || pin > 999999) {
+                logger.error("Wrong PIN specified, expected between 000000 and 999999");
+                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong PIN specified, expected between 000000 and 999999");
             }
 
             int portNum = DEFAULT_PORT;
