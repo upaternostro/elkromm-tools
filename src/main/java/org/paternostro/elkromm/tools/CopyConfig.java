@@ -71,10 +71,6 @@ public class CopyConfig {
      */
     public static final String  MAGIC = "MP508V02";
     /**
-     * TCP port used to reach the panel when {@code -P} is not given.
-     */
-    public static final int     DEFAULT_PORT = 8030;
-    /**
      * Name of the environment variable that may hold the technician user PIN.
      */
     public static final String  ENV_PIN_NAME = "ELKROMM_PIN";
@@ -114,7 +110,7 @@ public class CopyConfig {
                             .longOpt("port")
                             .hasArg()
                             .type(Integer.class)
-                            .desc("TCP port of the panel (default: " + DEFAULT_PORT + ")")
+                            .desc("TCP port of the panel (default: " + Config.D_PORT + ")")
                             .get();
     private static final Option CMDLINE_OPT_TECH_PIN = Option.builder("t")
                             .longOpt("tech-pin")
@@ -405,7 +401,7 @@ public class CopyConfig {
                 printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong PIN specified, expected between 000000 and 999999");
             }
 
-            int portNum = DEFAULT_PORT;
+            int portNum = Integer.parseInt(Config.D_PORT);
 
             if (cmd.hasOption(CMDLINE_OPT_PORT)) {
                 try {
