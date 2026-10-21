@@ -61,9 +61,9 @@ import org.slf4j.LoggerFactory;
  */
 public class CopyConfig {
     /**
-     * Logger of this class.
+     * Logger of this class. Allocate it only after changing log level, otherwise slf4j uses the default level.
      */
-    public static final Logger  logger = LoggerFactory.getLogger(CopyConfig.class);
+    public static Logger  logger;
     
     /**
      * Signature found at the start of a Hi-Connect backup file.
@@ -89,9 +89,9 @@ public class CopyConfig {
     // Command line options
     private static final String BACKUP_LONGOPT = "backup";
     private static final String JSON_LONGOPT = "json";
-    private static final String PROPS_LONGOPT = "properties";
+    private static final String EMULATOR_LONGOPT = "emulator";
 
-    private static final Option CMDLINE_OPT_HELP = Option.builder("h")
+    private static final Option CMDLINE_OPT_HELP = Option.builder("?")
                             .longOpt("help")
                             .desc("prints this help and exits")
                             .get();
@@ -101,7 +101,7 @@ public class CopyConfig {
                             .desc("file to read (use \"-\" to read from standard input)")
                             .type(FileInputStream.class)
                             .get();
-    private static final Option CMDLINE_OPT_HOST = Option.builder("H")
+    private static final Option CMDLINE_OPT_HOST = Option.builder("h")
                             .longOpt("host")
                             .hasArg()
                             .desc("IP address or hostname of the panel")
@@ -112,7 +112,7 @@ public class CopyConfig {
                             .desc("plant code (default: " + DEFAULT_PLANT_CODE + ")")
                             .type(Integer.class)
                             .get();
-    private static final Option CMDLINE_OPT_PORT = Option.builder("P")
+    private static final Option CMDLINE_OPT_PORT = Option.builder("p")
                             .longOpt("port")
                             .hasArg()
                             .type(Integer.class)
@@ -124,23 +124,28 @@ public class CopyConfig {
                             .desc("technician user PIN (if omitted, read from env " + ENV_PIN_NAME + " or prompted)")
                             .type(Integer.class)
                             .get();
-    private static final Option CMDLINE_OPT_BACKUP = Option.builder("b")
+    private static final Option CMDLINE_OPT_BACKUP = Option.builder("B")
                             .longOpt(BACKUP_LONGOPT)
                             .hasArg()
                             .desc("file to write (use \"-\" to write to standard output)")
                             .type(File.class)
                             .get();
-    private static final Option CMDLINE_OPT_JSON = Option.builder("j")
+    private static final Option CMDLINE_OPT_JSON = Option.builder("J")
                             .longOpt(JSON_LONGOPT)
                             .hasArg()
                             .desc("JSON file to write (use \"-\" to write to standard output)")
                             .type(File.class)
                             .get();
-    private static final Option CMDLINE_OPT_PROPS = Option.builder("p")
-                            .longOpt(PROPS_LONGOPT)
+    private static final Option CMDLINE_OPT_EMU_PROPS = Option.builder("E")
+                            .longOpt(EMULATOR_LONGOPT)
                             .hasArg()
                             .desc("properties file to write (use \"-\" to write to standard output)")
                             .type(File.class)
+                            .get();
+    private static final Option CMDLINE_OPT_DEBUG = Option.builder("d")
+                            .longOpt("debug")
+                            .hasArg().optionalArg(true)
+                            .desc("debug packet read/write")
                             .get();
 
     /**
@@ -220,17 +225,22 @@ public class CopyConfig {
                     .setRequired(true);
         options.addOptionGroup(optionGroup);
 
+        // panel parameters: port
+        options.addOption(CMDLINE_OPT_PORT);
+
         // plant code
         options.addOption(CMDLINE_OPT_PLANT_CODE);
 
-        // panel parameters
-        options.addOption(CMDLINE_OPT_PORT)
-                .addOption(CMDLINE_OPT_TECH_PIN);
+        // panel parameters: PIN
+        options.addOption(CMDLINE_OPT_TECH_PIN);
 
         // outputs
         options.addOption(CMDLINE_OPT_BACKUP)
                 .addOption(CMDLINE_OPT_JSON)
-                .addOption(CMDLINE_OPT_PROPS);
+                .addOption(CMDLINE_OPT_EMU_PROPS);
+
+        // debug (log packet dumps)
+        options.addOption(CMDLINE_OPT_DEBUG);
 
         CommandLineParser   parser = new DefaultParser();
         CommandLine         cmd = null;
@@ -238,6 +248,7 @@ public class CopyConfig {
         try {
             cmd = parser.parse(options, args);
         } catch (ParseException e) {
+            setupLogger();
             logger.error("Error parsing parameters", e);
             printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
         }
@@ -246,7 +257,18 @@ public class CopyConfig {
             printHelpAndExit(options, 0, null);
         }
 
-        Option[]            outputs = { CMDLINE_OPT_BACKUP, CMDLINE_OPT_JSON, CMDLINE_OPT_PROPS };
+        if (cmd.hasOption(CMDLINE_OPT_DEBUG)) {
+            // Quick&dirty hack to print packets' hex dumps
+            if ("all".equalsIgnoreCase(cmd.getOptionValue(CMDLINE_OPT_DEBUG))) {
+                System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "debug");
+            } else {
+                System.setProperty("org.slf4j.simpleLogger.log.org.paternostro.elkromm.packet.ElkrommPacket", "debug");
+            }
+        }
+
+        setupLogger();
+
+        Option[]            outputs = { CMDLINE_OPT_BACKUP, CMDLINE_OPT_JSON, CMDLINE_OPT_EMU_PROPS };
         int                 outputCount = 0;
         int                 stdoutUsage = 0;
 
@@ -306,6 +328,11 @@ public class CopyConfig {
         }
 
         System.exit(status);
+    }
+
+    private static void setupLogger()
+    {
+        logger = LoggerFactory.getLogger(CopyConfig.class);
     }
 
     private static Source openSource(CommandLine cmd, Options options, int plantCode) throws IOException, ElkrommException
@@ -436,7 +463,7 @@ public class CopyConfig {
                 // Scrittura JSON
                 writer = maf.getWriter(Medium.JSON, os);
                 break;
-            case PROPS_LONGOPT:
+            case EMULATOR_LONGOPT:
                 // Scrittura properties ad uso emulatore
                 writer = maf.getWriter(Medium.PROPERTIES, os);
                 break;
@@ -464,7 +491,7 @@ public class CopyConfig {
                                                 .setHelpAppendable(new TextHelpAppendable(ps))
                                                 .get();
         
-        formatter.printHelp(MethodHandles.lookup().lookupClass().getSimpleName(), "Copies Elkron MP-508 configuration", options, "Just one between -b, -j and -p may be redirected to standard output", true);
+        formatter.printHelp(MethodHandles.lookup().lookupClass().getSimpleName(), "Copies Elkron MP-508 configuration", options, "Just one between -" + CMDLINE_OPT_BACKUP.getOpt() + ", -" + CMDLINE_OPT_JSON.getOpt() + " and -" + CMDLINE_OPT_EMU_PROPS.getOpt() + " may be redirected to standard output", true);
         System.exit(status);
     }
 }
