@@ -87,6 +87,7 @@ public class CopyConfig {
     private static final String BACKUP_LONGOPT = "backup";
     private static final String JSON_LONGOPT = "json";
     private static final String EMULATOR_LONGOPT = "emulator";
+    private static final String TO_STRING_LONGOPT = "to-string";
 
     private static final Option CMDLINE_OPT_HELP = Option.builder("?")
                             .longOpt("help")
@@ -137,6 +138,12 @@ public class CopyConfig {
                             .longOpt(EMULATOR_LONGOPT)
                             .hasArg()
                             .desc("properties file to write (use \"-\" to write to standard output)")
+                            .type(File.class)
+                            .get();
+    private static final Option CMDLINE_OPT_TO_STRING = Option.builder("S")
+                            .longOpt(TO_STRING_LONGOPT)
+                            .hasArg()
+                            .desc("file to write DTOs toString() methods (use \"-\" to write to standard output)")
                             .type(File.class)
                             .get();
     private static final Option CMDLINE_OPT_DEBUG = Option.builder("d")
@@ -234,7 +241,8 @@ public class CopyConfig {
         // outputs
         options.addOption(CMDLINE_OPT_BACKUP)
                 .addOption(CMDLINE_OPT_JSON)
-                .addOption(CMDLINE_OPT_EMU_PROPS);
+                .addOption(CMDLINE_OPT_EMU_PROPS)
+                .addOption(CMDLINE_OPT_TO_STRING);
 
         // debug (log packet dumps)
         options.addOption(CMDLINE_OPT_DEBUG);
@@ -265,7 +273,7 @@ public class CopyConfig {
 
         setupLogger();
 
-        Option[]            outputs = { CMDLINE_OPT_BACKUP, CMDLINE_OPT_JSON, CMDLINE_OPT_EMU_PROPS };
+        Option[]            outputs = { CMDLINE_OPT_BACKUP, CMDLINE_OPT_JSON, CMDLINE_OPT_EMU_PROPS, CMDLINE_OPT_TO_STRING };
         int                 outputCount = 0;
         int                 stdoutUsage = 0;
 
@@ -486,6 +494,10 @@ public class CopyConfig {
                 // Scrittura properties ad uso emulatore
                 writer = maf.getWriter(Medium.PROPERTIES, os);
                 break;
+            case TO_STRING_LONGOPT:
+                // Utilizzo DTO.toString()
+                writer = maf.getWriter(Medium.TO_STRING, os);
+                break;
             // FIXME: aggiungere opzione per scrivere su pannello
             default:
                 throw new AssertionError("Unhandled output option --" + o.getLongOpt());
@@ -510,7 +522,17 @@ public class CopyConfig {
                                                 .setHelpAppendable(new TextHelpAppendable(ps))
                                                 .get();
         
-        formatter.printHelp(MethodHandles.lookup().lookupClass().getSimpleName(), "Copies Elkron MP-508 configuration", options, "Just one between -" + CMDLINE_OPT_BACKUP.getOpt() + ", -" + CMDLINE_OPT_JSON.getOpt() + " and -" + CMDLINE_OPT_EMU_PROPS.getOpt() + " may be redirected to standard output", true);
+        formatter.printHelp(
+            MethodHandles.lookup().lookupClass().getSimpleName(), 
+            "Copies Elkron MP-508 configuration", 
+            options, 
+            "Just one between -" + CMDLINE_OPT_BACKUP.getOpt()
+                + ", -" + CMDLINE_OPT_JSON.getOpt()
+                + ", -" + CMDLINE_OPT_EMU_PROPS.getOpt()
+                + " and -" + CMDLINE_OPT_TO_STRING.getOpt()
+                + " may be redirected to standard output",
+            true
+        );
         System.exit(status);
     }
 }

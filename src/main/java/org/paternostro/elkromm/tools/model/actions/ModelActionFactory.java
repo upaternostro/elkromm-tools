@@ -60,6 +60,8 @@ public class ModelActionFactory {
         this.registerWriter(Medium.JSON,        JSONWriter::new);
         // no reader for Medium.PROPERTIES: its content is incomplete
         this.registerWriter(Medium.PROPERTIES,  PropertiesWriter::new);
+        // no reader for Medium.TO_STRING
+        this.registerWriter(Medium.TO_STRING,   ToStringWriter::new);
     }
 
     /**

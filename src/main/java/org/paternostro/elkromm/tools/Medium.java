@@ -49,6 +49,8 @@ public final class Medium<R, W> {
      * omitted. The parameter is the stream to write to.
      */
     public static final Medium<Unsupported, OutputStream>       PROPERTIES  = writeOnly("properties");
+    
+    public static final Medium<Unsupported, OutputStream>       TO_STRING   = writeOnly("toString");
 
     private final String    name;
     private final boolean   readable;
