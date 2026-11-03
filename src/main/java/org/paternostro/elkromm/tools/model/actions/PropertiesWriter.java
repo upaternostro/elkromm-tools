@@ -63,9 +63,9 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
 
         for (int i = 0; i < model.areasAndPartitions.getPartitionNum(); i++) {
             pw.println(String.format(Config.K_PARTITION_NAME + "=%s", i + 1, model.areasAndPartitions.getPartition(i).getName()));
-            if (!Config.D_PARTITION_TYPE[i].equals(model.areasAndPartitions.getPartition(i).getType().toString())) pw.println(String.format(Config.K_PARTITION_TYPE + "=%s", i + 1, model.areasAndPartitions.getPartition(i).getType()));
-            if (!Config.D_PARTITION_ENTRY_TIME[i].equals(Integer.toString(model.areasAndPartitions.getPartition(i).getEntryDelay()))) pw.println(String.format(Config.K_PARTITION_ENTRY_TIME + "=%d", i + 1, model.areasAndPartitions.getPartition(i).getEntryDelay()));
-            if (!Config.D_PARTITION_EXIT_TIME[i].equals(Integer.toString(model.areasAndPartitions.getPartition(i).getExitDelay()))) pw.println(String.format(Config.K_PARTITION_EXIT_TIME + "=%d", i + 1, model.areasAndPartitions.getPartition(i).getExitDelay()));
+            if (!Config.D_PARTITION_TYPE.equals(model.areasAndPartitions.getPartition(i).getType().toString())) pw.println(String.format(Config.K_PARTITION_TYPE + "=%s", i + 1, model.areasAndPartitions.getPartition(i).getType()));
+            if (!Config.D_PARTITION_ENTRY_TIME.equals(Integer.toString(model.areasAndPartitions.getPartition(i).getEntryDelay()))) pw.println(String.format(Config.K_PARTITION_ENTRY_TIME + "=%d", i + 1, model.areasAndPartitions.getPartition(i).getEntryDelay()));
+            if (!Config.D_PARTITION_EXIT_TIME.equals(Integer.toString(model.areasAndPartitions.getPartition(i).getExitDelay()))) pw.println(String.format(Config.K_PARTITION_EXIT_TIME + "=%d", i + 1, model.areasAndPartitions.getPartition(i).getExitDelay()));
             pw.println();
         }
 
