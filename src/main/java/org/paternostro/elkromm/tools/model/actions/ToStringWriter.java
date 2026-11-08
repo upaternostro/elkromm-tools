@@ -8,13 +8,7 @@ import org.paternostro.elkromm.ElkrommException;
 import org.paternostro.elkromm.dto.Credential;
 import org.paternostro.elkromm.dto.Expansion;
 import org.paternostro.elkromm.dto.Keyboard;
-import org.paternostro.elkromm.dto.PSTNGSM;
-import org.paternostro.elkromm.dto.ParametersEnablings;
-import org.paternostro.elkromm.dto.PhoneNumbersSendingCodes;
-import org.paternostro.elkromm.dto.PhoneParameters;
 import org.paternostro.elkromm.dto.Reader;
-import org.paternostro.elkromm.dto.SMSs;
-import org.paternostro.elkromm.dto.TimeProgrammer;
 import org.paternostro.elkromm.tools.model.Model;
 
 /**
@@ -50,7 +44,7 @@ public class ToStringWriter extends AbstractStreamWriter implements ModelWriter
         pw.printf("*** C200B PARAMETERS ***\n");
         pw.printf("************************\n");
         pw.println(model.c200bParameters);
-        
+
         pw.printf("\n************\n");
         pw.printf("*** KEYS ***\n");
         pw.printf("************\n");
