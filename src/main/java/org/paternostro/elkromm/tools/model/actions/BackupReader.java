@@ -68,6 +68,10 @@ public class BackupReader extends AbstractStreamReader implements ModelReader
 
                     logger.debug(packet.toString());
 
+                    if (retval.plantCode == -1) {
+                        retval.plantCode = packet.getPlantCode12() * 1000000 + packet.getPlantCode34() * 10000;
+                    }
+
                     if ((payload = packet.cachePayload(cmdPayloads)) != null) {
                         // Deserializzazione e memorizzazione nel modello
                         switch (packet.getCommand()) {

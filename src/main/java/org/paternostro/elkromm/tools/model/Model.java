@@ -41,7 +41,7 @@ public class Model {
     /**
      * Plant identification code of the panel.
      */
-    public int                      plantCode;
+    public int                      plantCode = -1;
     /**
      * Addresses of the peripheral units (keypads, readers, expansions) connected to the panel.
      */
