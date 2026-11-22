@@ -164,11 +164,11 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
     private void property(String key, String def, Enum<?> value, int prefixLength)  { if (value != null) property(key, def, value.toString().substring(prefixLength)); }
 
     private void printCommand(int ordinal, final String dayClass, Command c) {
-        property(String.format(Config.K_TIME_PROGRAMMER_COMMAND_ACTION, dayClass, ordinal),         Config.D_TIME_PROGRAMMER_COMMAND_ACTION,    c.getAction(), 3);
-        property(String.format(Config.K_TIME_PROGRAMMER_COMMAND_OBJECT, dayClass, ordinal),         Config.D_TIME_PROGRAMMER_COMMAND_OBJECT,    c.getObject());
-        property(String.format(Config.K_TIME_PROGRAMMER_COMMAND_OBJECT_TYPE, dayClass, ordinal),    "",                                     c.getObjectType(), 4);
-        property(String.format(Config.K_TIME_PROGRAMMER_COMMAND_HOUR, dayClass, ordinal),           Config.D_TIME_PROGRAMMER_COMMAND_HOUR,      c.getHour());
-        property(String.format(Config.K_TIME_PROGRAMMER_COMMAND_MINUTE, dayClass, ordinal),         Config.D_TIME_PROGRAMMER_COMMAND_MINUTE,    c.getMinute());
+        property(String.format(Config.K_TIME_PROGRAMMER_COMMAND_ACTION, dayClass, ordinal),         Config.D_TIME_PROGRAMMER_COMMAND_ACTION,        c.getAction(), 3);
+        property(String.format(Config.K_TIME_PROGRAMMER_COMMAND_OBJECT, dayClass, ordinal),         Config.D_TIME_PROGRAMMER_COMMAND_OBJECT,        c.getObject());
+        property(String.format(Config.K_TIME_PROGRAMMER_COMMAND_OBJECT_TYPE, dayClass, ordinal),    Config.D_TIME_PROGRAMMER_COMMAND_OBJECT_TYPE,   c.getObjectType(), 4);
+        property(String.format(Config.K_TIME_PROGRAMMER_COMMAND_HOUR, dayClass, ordinal),           Config.D_TIME_PROGRAMMER_COMMAND_HOUR,          c.getHour());
+        property(String.format(Config.K_TIME_PROGRAMMER_COMMAND_MINUTE, dayClass, ordinal),         Config.D_TIME_PROGRAMMER_COMMAND_MINUTE,        c.getMinute());
     }
 
     /**
