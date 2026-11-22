@@ -30,7 +30,20 @@ public class PanelWriter extends AbstractPanelAction implements ModelWriter
     @Override
     public void write(Model model) throws ElkrommException, IOException
     {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'write'");
+        //model.peripheralUnits = facade.getPeripheralUnitsAddresses();
+        // leggi stato partizioni
+        facade.setAreasAndPartitions(model.areasAndPartitions);
+        facade.setUsers(model.users);
+        facade.setKeys(model.keys);
+        facade.setExpansions(model.expansions);
+        if (model.peripheralUnits.getKeypadNum() > 0) facade.setKeyboards(model.keypads);
+        if (model.peripheralUnits.getReaderNum() > 0) facade.setReaders(model.readers);
+        facade.setPhoneNumbersSendingCodes(model.phoneNumbersSendingCodes);
+        facade.setPhoneParameters(model.phoneParameters);
+        facade.setPSTNGSM(model.pstnGsm);
+        facade.setSMSs(model.sMSs);
+        facade.setC200bParameters(model.c200bParameters);
+        facade.setTimeProgrammer(model.timeProgrammer);
+        facade.setParametersEnablings(model.parametersEnablings);
     }
 }
