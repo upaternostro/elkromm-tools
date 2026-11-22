@@ -78,10 +78,10 @@ public class BackupReader extends AbstractStreamReader implements ModelReader
                             case PERIPHERAL_UNITS_ADDRESSES:
                                 retval.peripheralUnits = factory.getPeripheralUnitsSerializer().deserialize(payload);
                                 break;
-                            case EXPANSIONS_PROGRAMMING:
+                            case SET_EXPANSIONS:
                                 retval.expansions = factory.getExpansionsSerializer().deserialize(payload);
                                 break;
-                            case KEYPADS_PROGRAMMING:
+                            case SET_KEYPADS:
                                 retval.keypads = factory.getKeyboardsSerializer().deserialize(payload);
                                 break;
                             case READER_PROGRAMMING:
