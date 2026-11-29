@@ -4,7 +4,7 @@ import org.paternostro.elkromm.dto.AreasAndPartitions;
 import org.paternostro.elkromm.dto.C200bParameters;
 import org.paternostro.elkromm.dto.Credential;
 import org.paternostro.elkromm.dto.Expansion;
-import org.paternostro.elkromm.dto.Keyboard;
+import org.paternostro.elkromm.dto.Keypad;
 import org.paternostro.elkromm.dto.PSTNGSM;
 import org.paternostro.elkromm.dto.ParametersEnablings;
 import org.paternostro.elkromm.dto.PeripheralUnits;
@@ -55,7 +55,7 @@ public class Model {
     /**
      * Keypads programming; {@code null} if there are none.
      */
-    public Keyboard[]               keypads = null;
+    public Keypad[]                 keypads = null;
     /**
      * Proximity readers programming; {@code null} if there are none.
      */

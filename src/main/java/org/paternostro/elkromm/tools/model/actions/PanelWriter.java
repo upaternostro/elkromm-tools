@@ -36,7 +36,7 @@ public class PanelWriter extends AbstractPanelAction implements ModelWriter
         facade.setUsers(model.users);
         facade.setKeys(model.keys);
         facade.setExpansions(model.expansions);
-        if (model.peripheralUnits.getKeypadNum() > 0) facade.setKeyboards(model.keypads);
+        if (model.peripheralUnits.getKeypadNum() > 0) facade.setKeypads(model.keypads);
         if (model.peripheralUnits.getReaderNum() > 0) facade.setReaders(model.readers);
         facade.setPhoneNumbersSendingCodes(model.phoneNumbersSendingCodes);
         facade.setPhoneParameters(model.phoneParameters);

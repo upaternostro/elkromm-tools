@@ -34,7 +34,7 @@ public class PanelReader extends AbstractPanelAction implements ModelReader
 
         model.peripheralUnits = facade.getPeripheralUnitsAddresses();
         model.expansions = facade.getExpansions();
-        if (model.peripheralUnits.getKeypadNum() > 0) model.keypads = facade.getKeyboards();
+        if (model.peripheralUnits.getKeypadNum() > 0) model.keypads = facade.getKeypads();
         if (model.peripheralUnits.getReaderNum() > 0) model.readers = facade.getReaders();
         model.timeProgrammer = facade.getTimeProgrammer();
         model.areasAndPartitions = facade.getAreasAndPartitions();

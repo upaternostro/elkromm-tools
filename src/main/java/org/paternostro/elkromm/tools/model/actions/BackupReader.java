@@ -82,7 +82,7 @@ public class BackupReader extends AbstractStreamReader implements ModelReader
                                 retval.expansions = factory.getExpansionsSerializer().deserialize(payload);
                                 break;
                             case SET_KEYPADS:
-                                retval.keypads = factory.getKeyboardsSerializer().deserialize(payload);
+                                retval.keypads = factory.getKeypadsSerializer().deserialize(payload);
                                 break;
                             case READER_PROGRAMMING:
                                 retval.readers = factory.getReadersSerializer().deserialize(payload);

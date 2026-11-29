@@ -47,7 +47,7 @@ public class BackupWriter extends AbstractStreamWriter implements ModelWriter
         os.write(CopyConfig.MAGIC.getBytes());
         writePayload(ElkronCommand.PERIPHERAL_UNITS_ADDRESSES, plantCode12, plantCode34, factory.getPeripheralUnitsSerializer().serialize(model.peripheralUnits), os);
         writePayload(ElkronCommand.SET_EXPANSIONS, plantCode12, plantCode34, factory.getExpansionsSerializer().serialize(model.expansions), os);
-        if (model.keypads != null) writePayload(ElkronCommand.SET_KEYPADS, plantCode12, plantCode34, factory.getKeyboardsSerializer().serialize(model.keypads), os);
+        if (model.keypads != null) writePayload(ElkronCommand.SET_KEYPADS, plantCode12, plantCode34, factory.getKeypadsSerializer().serialize(model.keypads), os);
         if (model.readers != null) writePayload(ElkronCommand.READER_PROGRAMMING, plantCode12, plantCode34, factory.getReadersSerializer().serialize(model.readers), os);
         writePayload(ElkronCommand.SET_TIME_PROGRAMMER, plantCode12, plantCode34, factory.getTimeProgrammerSerializer().serialize(model.timeProgrammer), os);
         writePayload(ElkronCommand.SET_PARTITIONS_AND_AREAS, plantCode12, plantCode34, factory.getAreasAndPartitionsSerializer().serialize(model.areasAndPartitions), os);

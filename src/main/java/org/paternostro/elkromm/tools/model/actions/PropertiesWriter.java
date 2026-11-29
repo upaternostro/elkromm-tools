@@ -18,7 +18,7 @@ import org.paternostro.elkromm.dto.Expansion;
 import org.paternostro.elkromm.dto.Input;
 import org.paternostro.elkromm.dto.Input.Configuration;
 import org.paternostro.elkromm.dto.Key;
-import org.paternostro.elkromm.dto.Keyboard;
+import org.paternostro.elkromm.dto.Keypad;
 import org.paternostro.elkromm.dto.Output.Type;
 import org.paternostro.elkromm.dto.Partition;
 import org.paternostro.elkromm.dto.PhoneNumber;
@@ -192,7 +192,7 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
         if (model.plantCode != -1 && !Config.D_PLANT_CODE.equals(Integer.toString(model.plantCode)))    printProperty(Config.K_PLANT_CODE, String.format("%08d", model.plantCode));
 
         pw.println("# Peripheral units");
-        printProperty(Config.K_KEYBOARDS,   Integer.toString(model.peripheralUnits.getKeypadNum()));
+        printProperty(Config.K_KEYPADS,     Integer.toString(model.peripheralUnits.getKeypadNum()));
         printProperty(Config.K_READERS,     Integer.toString(model.peripheralUnits.getReaderNum()));
         printProperty(Config.K_EXPANSIONS,  Integer.toString(model.peripheralUnits.getExpansionNum()));
         pw.println();
@@ -278,7 +278,7 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
         if (model.keypads != null) {
             pw.println("# Keypads");
 
-            for (Keyboard k : model.keypads) {
+            for (Keypad k : model.keypads) {
                 property(String.format(Config.K_KEYPAD_VERSION, k.getAddress()),        Config.D_KEYPAD_VERSION,        k.getVersion());
 
                 printInput(k.getFirstInput(), KEYPAD, k.getAddress(), Config.InputOrdinal.FIRST.toString().toLowerCase());

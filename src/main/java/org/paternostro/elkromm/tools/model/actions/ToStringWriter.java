@@ -7,7 +7,7 @@ import java.io.PrintWriter;
 import org.paternostro.elkromm.ElkrommException;
 import org.paternostro.elkromm.dto.Credential;
 import org.paternostro.elkromm.dto.Expansion;
-import org.paternostro.elkromm.dto.Keyboard;
+import org.paternostro.elkromm.dto.Keypad;
 import org.paternostro.elkromm.dto.Reader;
 import org.paternostro.elkromm.tools.model.Model;
 
@@ -121,7 +121,7 @@ public class ToStringWriter extends AbstractStreamWriter implements ModelWriter
             pw.println(u);
         }
 
-        Keyboard[] kps = model.keypads;
+        Keypad[] kps = model.keypads;
 
         if (kps != null) {
             pw.printf("\n***************\n");
@@ -129,7 +129,7 @@ public class ToStringWriter extends AbstractStreamWriter implements ModelWriter
             pw.printf("***************\n");
             pw.printf("Keypads number: %d\n", kps.length);
 
-            for (Keyboard k : kps) {
+            for (Keypad k : kps) {
                 pw.println(k);
             }
         }
