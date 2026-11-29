@@ -219,8 +219,8 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
             property(String.format(Config.K_PARTITION_NAME, i),         Config.D_PARTITION_NAME,        p.getName());
             property(String.format(Config.K_PARTITION_VOCAL_NAME, i),   Config.D_PARTITION_VOCAL_NAME,  p.isVocalName());
             property(String.format(Config.K_PARTITION_TYPE, i),         Config.D_PARTITION_TYPE,        p.getType(), 0);
-            property(String.format(Config.K_PARTITION_ENTRY_TIME, i),   Config.D_PARTITION_ENTRY_TIME,  p.getEntryDelay());
-            property(String.format(Config.K_PARTITION_EXIT_TIME, i),    Config.D_PARTITION_EXIT_TIME,   p.getExitDelay());
+            property(String.format(Config.K_PARTITION_ENTRY_TIME, i),   Config.D_PARTITION_ENTRY_TIME,  p.getEntryDelay(), 3);
+            property(String.format(Config.K_PARTITION_EXIT_TIME, i),    Config.D_PARTITION_EXIT_TIME,   p.getExitDelay(), 3);
             pw.println();
         }
 
