@@ -317,7 +317,8 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
         property(Config.K_PARAMETERS_ENABLINGS_ALARM_COUNT,     Config.D_PARAMETERS_ENABLINGS_ALARM_COUNT,      model.parametersEnablings.getAlarmCount(), 5);
         property(Config.K_PARAMETERS_ENABLINGS_POWER_LACK,      Config.D_PARAMETERS_ENABLINGS_POWER_LACK,       model.parametersEnablings.getPowerLack(), 5);
         property(Config.K_PARAMETERS_ENABLINGS_PLAY,            Config.D_PARAMETERS_ENABLINGS_PLAY,             model.parametersEnablings.getPlay());
-        property(Config.K_PARAMETERS_ENABLINGS_HELP,            Config.D_PARAMETERS_ENABLINGS_HELP,             model.parametersEnablings.getHelp());
+        property(Config.K_PARAMETERS_ENABLINGS_HELP,            Config.D_PARAMETERS_ENABLINGS_HELP,             model.parametersEnablings.getHelp(), 4);
+        property(Config.K_PARAMETERS_ENABLINGS_HELP_KEYPAD,     Config.D_PARAMETERS_ENABLINGS_HELP_KEYPAD,      model.parametersEnablings.getHelpKeypad(), 5);
         property(Config.K_PARAMETERS_ENABLINGS_LAN,             Config.D_PARAMETERS_ENABLINGS_LAN,              model.parametersEnablings.getLan(), 4);
         property(Config.K_PARAMETERS_ENABLINGS_TIME_PROGRAMMER, Config.D_PARAMETERS_ENABLINGS_TIME_PROGRAMMER,  model.parametersEnablings.getTimeProgrammer(), 4);
         property(Config.K_PARAMETERS_ENABLINGS_NOTICE,          Config.D_PARAMETERS_ENABLINGS_NOTICE,           model.parametersEnablings.getNotice(), 4);
