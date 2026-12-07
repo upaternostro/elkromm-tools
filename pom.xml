@@ -40,7 +40,7 @@
     <maven.compiler.source>1.8</maven.compiler.source>
     <maven.compiler.target>1.8</maven.compiler.target>
     <gpg.keyname>elkromm-dev@paternostro.org</gpg.keyname>
-    <elkromm.version>0.6-SNAPSHOT</elkromm.version>
+    <elkromm.version>0.6</elkromm.version>
     <slf4j.version>2.0.17</slf4j.version>
     <jackson.version>2.22.3</jackson.version>
     <commons-cli.version>1.11.0</commons-cli.version>
@@ -130,6 +130,9 @@
           <show>protected</show>
           <source>8</source>
           <doclint>none</doclint>
+          <links>
+            <link>https://javadoc.io/static/org.paternostro/elkromm/${elkromm.version}</link>
+          </links>
         </configuration>
         <executions>
           <execution>
