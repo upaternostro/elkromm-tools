@@ -10,6 +10,22 @@ import java.io.OutputStream;
 import java.io.PrintStream;
 import java.lang.invoke.MethodHandles;
 import java.net.InetAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.text.SimpleDateFormat;
+import java.util.Collections;
+import java.util.Date;
+import java.util.EnumSet;
+import java.util.Set;
 
 import org.apache.commons.cli.CommandLine;
 import org.apache.commons.cli.CommandLineParser;
@@ -71,19 +87,24 @@ public class CopyConfig {
      */
     public static final String  MAGIC = "MP508V02";
     /**
-     * Name of the environment variable that may hold the technician user PIN.
+     * Name of the environment variable that may hold the technician user PIN for the source panel.
      */
     public static final String  ENV_PIN_NAME = "ELKROMM_PIN";
+    /**
+     * Name of the environment variable that may hold the technician user PIN for the destination panel.
+     */
+    public static final String  ENV_DST_PIN_NAME = "ELKROMM_DST_PIN";
 
     public static final int     EXIT_STATUS_OK = 0;
     public static final int     EXIT_STATUS_WRONG_PARAM = 1;
     public static final int     EXIT_STATUS_IO_ERROR = 2;
-    
+
     // Command line options
     private static final String BACKUP_LONGOPT = "backup";
     private static final String JSON_LONGOPT = "json";
     private static final String EMULATOR_LONGOPT = "emulator";
     private static final String TO_STRING_LONGOPT = "to-string";
+    private static final String DST_HOST_LONGOPT = "dst-host";
 
     private static final Option CMDLINE_OPT_HELP = Option.builder("?")
                             .longOpt("help")
@@ -142,10 +163,43 @@ public class CopyConfig {
                             .desc("file to write DTOs toString() methods (use \"-\" to write to standard output)")
                             .type(File.class)
                             .get();
+    private static final Option CMDLINE_OPT_DST_HOST = Option.builder("H")
+                            .longOpt(DST_HOST_LONGOPT)
+                            .hasArg()
+                            .desc("IP address or hostname of the destination panel")
+                            .get();
+    private static final Option CMDLINE_OPT_DST_PORT = Option.builder("P")
+                            .longOpt("dst-port")
+                            .hasArg()
+                            .type(Integer.class)
+                            .desc("TCP port of the destination panel (default: " + Config.D_PORT + ")")
+                            .get();
+    private static final Option CMDLINE_OPT_DST_PLANT_CODE = Option.builder("C")
+                            .longOpt("dst-plant-code")
+                            .hasArg()
+                            .desc("destination panel plant code (default: " + Config.D_PLANT_CODE + ")")
+                            .type(Integer.class)
+                            .get();
+    private static final Option CMDLINE_OPT_DST_TECH_PIN = Option.builder("T")
+                            .longOpt("dst-tech-pin")
+                            .hasArg()
+                            .desc("technician user PIN (if omitted, read from env " + ENV_DST_PIN_NAME + " or prompted, default " + Config.D_TECHNICAL_CODE + ")")
+                            .type(Integer.class)
+                            .get();
     private static final Option CMDLINE_OPT_DEBUG = Option.builder("d")
                             .longOpt("debug")
                             .hasArg().optionalArg(true)
                             .desc("debug packet read/write")
+                            .get();
+    private static final Option CMDLINE_OPT_DST_OVERWRITE = Option.builder()
+                            .longOpt("overwrite-without-asking")
+                            .desc("do not ask for confirmation before overwriting destination panel config (WARNING! DESTRUCTIVE OPERATION! YOU HAVE BEEN WARNED, DO NOT BLAME ME!)")
+                            .get();
+    private static final Option CMDLINE_OPT_DST_BACKUP_DIR = Option.builder()
+                            .longOpt("backup-dir")
+                            .hasArg()
+                            .desc("backup directory")
+                            .type(File.class)
                             .get();
 
     /**
@@ -238,14 +292,22 @@ public class CopyConfig {
         options.addOption(CMDLINE_OPT_BACKUP)
                 .addOption(CMDLINE_OPT_JSON)
                 .addOption(CMDLINE_OPT_EMU_PROPS)
-                .addOption(CMDLINE_OPT_TO_STRING);
+                .addOption(CMDLINE_OPT_TO_STRING)
+                .addOption(CMDLINE_OPT_DST_HOST);
+
+        // destination panel parameters
+        options.addOption(CMDLINE_OPT_DST_PORT)
+                .addOption(CMDLINE_OPT_DST_PLANT_CODE)
+                .addOption(CMDLINE_OPT_DST_TECH_PIN)
+                .addOption(CMDLINE_OPT_DST_OVERWRITE)
+                .addOption(CMDLINE_OPT_DST_BACKUP_DIR);
 
         // debug (log packet dumps)
         options.addOption(CMDLINE_OPT_DEBUG);
 
         CommandLineParser   parser = new DefaultParser();
         CommandLine         cmd = null;
-        
+
         try {
             cmd = parser.parse(options, args);
         } catch (ParseException e) {
@@ -269,13 +331,15 @@ public class CopyConfig {
 
         setupLogger();
 
-        Option[]            outputs = { CMDLINE_OPT_BACKUP, CMDLINE_OPT_JSON, CMDLINE_OPT_EMU_PROPS, CMDLINE_OPT_TO_STRING };
+        Option[]            outputs = { CMDLINE_OPT_BACKUP, CMDLINE_OPT_JSON, CMDLINE_OPT_EMU_PROPS, CMDLINE_OPT_TO_STRING, CMDLINE_OPT_DST_HOST };
         int                 outputCount = 0;
         int                 stdoutUsage = 0;
 
         for (Option o : outputs) {
             if (cmd.hasOption(o)) {
                 outputCount++;
+
+                if (o == CMDLINE_OPT_DST_HOST) continue;
 
                 if ("-".equals(cmd.getOptionValue(o))) {
                     stdoutUsage++;
@@ -306,6 +370,16 @@ public class CopyConfig {
             if (plantCode < 0 || plantCode > 99999999) {
                 logger.error("Wrong plant code specified, expected between 00000000 and 99999999");
                 printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong plant code specified, expected between 00000000 and 99999999");
+            }
+        }
+
+        if (!cmd.hasOption(CMDLINE_OPT_DST_HOST)) {
+            Option[] illegalOptions = {CMDLINE_OPT_DST_PORT, CMDLINE_OPT_DST_PLANT_CODE, CMDLINE_OPT_DST_TECH_PIN, CMDLINE_OPT_DST_OVERWRITE, CMDLINE_OPT_DST_BACKUP_DIR};
+
+            for (Option o : illegalOptions) {
+                if (cmd.hasOption(o)) {
+                    printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "--" + o.getLongOpt() + " requires --" + CMDLINE_OPT_DST_HOST.getLongOpt());
+                }
             }
         }
 
@@ -367,7 +441,7 @@ public class CopyConfig {
                     logger.debug("Error reading PIN from env var " + ENV_PIN_NAME, e);
 
                     if (System.console() != null) {
-                        System.console().printf("Insert technical user PIN [" + Config.D_TECHNICAL_CODE + "]: ");
+                        System.console().printf("Insert technical user PIN for source host [" + Config.D_TECHNICAL_CODE + "]: ");
 
                         char[]  insertedPin = System.console().readPassword();
 
@@ -391,14 +465,9 @@ public class CopyConfig {
                 }
             }
 
-            if (pin == -1) {
-                logger.error("No PIN specified: use --tech-pin, set " + ENV_PIN_NAME + ", or run without redirecting standard output so that it can be asked");
-                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "No PIN specified: use --tech-pin, set " + ENV_PIN_NAME + ", or run without redirecting standard output so that it can be asked");
-            }
-
             if (pin < 0 || pin > 999999) {
-                logger.error("Wrong PIN specified, expected between 000000 and 999999");
-                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong PIN specified, expected between 000000 and 999999");
+                logger.error("Wrong source PIN specified, expected between 000000 and 999999");
+                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong source PIN specified, expected between 000000 and 999999");
             }
 
             int portNum = Integer.parseInt(Config.D_PORT);
@@ -410,6 +479,11 @@ public class CopyConfig {
                     logger.error("Error parsing --" + CMDLINE_OPT_PORT.getLongOpt() + " parameter", e);
                     printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
                 }
+            }
+
+            if (portNum < 1 || portNum > 65535) {
+                logger.error("Wrong source port number specified, expected between 1 and 65535");
+                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong source port number specified, expected between 1 and 65535");
             }
 
             facade = ElkrommFactory.getFactory()
@@ -465,46 +539,234 @@ public class CopyConfig {
         ModelWriter         writer = null;
         ElkrommFacade       facade = null;
         OutputStream        os = null;
+        Path                backupFile = null;
 
-        if ("-".equals(cmd.getOptionValue(o))) {
-            os = System.out;
-        } else {
+        if (o == CMDLINE_OPT_DST_HOST) {
+            int plantCode = Integer.parseInt(Config.D_PLANT_CODE);
+
+            if (cmd.hasOption(CMDLINE_OPT_DST_PLANT_CODE)) {
+                try {
+                    plantCode = cmd.getParsedOptionValue(CMDLINE_OPT_DST_PLANT_CODE);
+                } catch (ParseException e) {
+                    logger.error("Error parsing --" + CMDLINE_OPT_DST_PLANT_CODE.getLongOpt() + " parameter", e);
+                    printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
+                }
+            }
+
+            if (plantCode < 0 || plantCode > 99999999) {
+                logger.error("Wrong destination plant code specified, expected between 00000000 and 99999999");
+                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong destination plant code specified, expected between 00000000 and 99999999");
+            }
+
+            int pin = -1;
+
+            if (cmd.hasOption(CMDLINE_OPT_DST_TECH_PIN)) {
+                try {
+                    pin = cmd.getParsedOptionValue(CMDLINE_OPT_DST_TECH_PIN);
+                } catch (ParseException e) {
+                    logger.error("Error parsing --" + CMDLINE_OPT_DST_TECH_PIN.getLongOpt() + " parameter", e);
+                    printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
+                }
+            } else {
+                try {
+                    pin = Integer.parseInt(System.getenv(ENV_DST_PIN_NAME));
+                } catch (Exception e) {
+                    logger.debug("Error reading PIN from env var " + ENV_DST_PIN_NAME, e);
+
+                    if (System.console() != null) {
+                        System.console().printf("Insert technical user PIN for destination host [" + Config.D_TECHNICAL_CODE + "]: ");
+
+                        char[]  insertedPin = System.console().readPassword();
+
+                        if (insertedPin != null) {
+                            String  stringPin = new String(insertedPin);
+
+                            if (!"".equals(stringPin)) {
+                                try {
+                                    pin = Integer.parseInt(new String(insertedPin));
+                                } catch (Exception e2) {
+                                    logger.debug("Error reading destination PIN from console, using default", e2);
+                                }
+                            }
+                        }
+                    }
+
+                    if (pin == -1) {
+                        logger.debug("Using default destination PIN");
+                        pin = Integer.parseInt(Config.D_TECHNICAL_CODE);
+                    }
+                }
+            }
+
+            if (pin < 0 || pin > 999999) {
+                logger.error("Wrong destination PIN specified, expected between 000000 and 999999");
+                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong destination PIN specified, expected between 000000 and 999999");
+            }
+
+            int portNum = Integer.parseInt(Config.D_PORT);
+
+            if (cmd.hasOption(CMDLINE_OPT_DST_PORT)) {
+                try {
+                    portNum = cmd.getParsedOptionValue(CMDLINE_OPT_DST_PORT);
+                } catch (ParseException e) {
+                    logger.error("Error parsing --" + CMDLINE_OPT_DST_PORT.getLongOpt() + " parameter", e);
+                    printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
+                }
+            }
+
+            if (portNum < 1 || portNum > 65535) {
+                logger.error("Wrong destination port number specified, expected between 1 and 65535");
+                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong destination port number specified, expected between 1 and 65535");
+            }
+
+            if (!cmd.hasOption(CMDLINE_OPT_DST_OVERWRITE)) {
+                if (System.console() == null) {
+                    // system console unavailable, bailing out
+                    logger.error("System console unavailable, cannot ask confirmation, missing --" + CMDLINE_OPT_DST_OVERWRITE.getLongOpt() + " option?");
+                    printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "System console unavailable, cannot ask confirmation, missing --" + CMDLINE_OPT_DST_OVERWRITE.getLongOpt() + " option?");
+                }
+            }
+
+            facade = ElkrommFactory.getFactory()
+                                    .getElkrommFacade(
+                                        InetAddress.getByName(cmd.getOptionValue(CMDLINE_OPT_DST_HOST)),
+                                        portNum,
+                                        plantCode
+                                    );
+
             try {
-                os = new FileOutputStream((File)cmd.getParsedOptionValue(o));
-            } catch (ParseException e) {
-                logger.error("Error parsing --" + o.getLongOpt() + " parameter", e);
-                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
+                facade.connect();
+                facade.login(plantCode, pin);
+
+                writer = maf.getWriter(Medium.PANEL, facade);
+                writer.verify(model);
+
+                // Backup panel config before writing
+                ModelReader     reader = maf.getReader(Medium.PANEL, facade);
+                Model           backup = reader.read();
+
+                backupFile = (cmd.hasOption(CMDLINE_OPT_DST_BACKUP_DIR) ?
+                                Paths.get(cmd.getOptionValue(CMDLINE_OPT_DST_BACKUP_DIR)) :
+                                Paths.get(System.getProperty("user.home"), ".elkromm", "backups")
+                            ).resolve(
+                                String.format(
+                                    "%s-before-restore-%s.cfg",
+                                    cmd.getOptionValue(CMDLINE_OPT_DST_HOST).replaceAll("[^A-Za-z0-9._-]", "_"),
+                                    new SimpleDateFormat("yyyyMMdd-HHmmss").format(new Date())
+                                )
+                            );
+
+                boolean         dirCreated = Files.notExists(backupFile.getParent());
+                boolean         fileCreated = false;
+                Path            backupDir = Files.createDirectories(backupFile.getParent());
+
+                if (dirCreated) restrictToOwner(backupDir);
+
+                try (OutputStream backupOS = Files.newOutputStream(backupFile, StandardOpenOption.CREATE_NEW)) {
+                    fileCreated = true;
+                    restrictToOwner(backupFile);
+
+                    ModelWriter backupWriter = maf.getWriter(Medium.BACKUP, backupOS);
+
+                    backupWriter.write(backup);
+                    logger.info("Backup saved to {}", backupFile);
+
+                    if (System.console() != null) {
+                        System.console().printf("Backup saved to %s\n", backupFile);
+                    }
+                } catch (Throwable t) {
+                    if (fileCreated) Files.deleteIfExists(backupFile);
+                    throw t;
+                }
+
+                if (!cmd.hasOption(CMDLINE_OPT_DST_OVERWRITE)) {
+                    System.console().printf("Confirm destination host (" + plantCode + "@" + cmd.getOptionValue(CMDLINE_OPT_DST_HOST) + ":" + portNum  + ") overwrite [y/N]: ");
+
+                    if (!"y".equalsIgnoreCase(System.console().readLine())) {
+                        logger.warn("No confirmation, bailing out");
+                        System.console().printf("No confirmation, bailing out\n");
+                        throw new ElkrommException("No confirmation, bailing out");
+                    }
+                }
+            } catch (Throwable t) {
+                try { facade.close(); } catch (Throwable t2) { t.addSuppressed(t2); }
+                throw t;
+            }
+        } else {
+            if ("-".equals(cmd.getOptionValue(o))) {
+                os = System.out;
+            } else {
+                try {
+                    os = new FileOutputStream((File)cmd.getParsedOptionValue(o));
+                } catch (ParseException e) {
+                    logger.error("Error parsing --" + o.getLongOpt() + " parameter", e);
+                    printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
+                }
+            }
+
+            switch (o.getLongOpt()) {
+                case BACKUP_LONGOPT:
+                    // Scrittura binaria a partire dal modello deserializzato
+                    writer = maf.getWriter(Medium.BACKUP, os);
+                    break;
+                case JSON_LONGOPT:
+                    // Scrittura JSON
+                    writer = maf.getWriter(Medium.JSON, os);
+                    break;
+                case EMULATOR_LONGOPT:
+                    // Scrittura properties ad uso emulatore
+                    writer = maf.getWriter(Medium.PROPERTIES, os);
+                    break;
+                case TO_STRING_LONGOPT:
+                    // Utilizzo DTO.toString()
+                    writer = maf.getWriter(Medium.TO_STRING, os);
+                    break;
+                default:
+                    throw new AssertionError("Unhandled output option --" + o.getLongOpt());
+            }
+
+            if ("-".equals(cmd.getOptionValue(o))) {
+                // nel caso di stdout passo null a Destination in modo che non venga chiuso (intanto Writer ha già memorizzato lo stream)
+                os = null;
             }
         }
 
-        switch (o.getLongOpt()) {
-            case BACKUP_LONGOPT:
-                // Scrittura binaria a partire dal modello deserializzato
-                writer = maf.getWriter(Medium.BACKUP, os);
-                break;
-            case JSON_LONGOPT:
-                // Scrittura JSON
-                writer = maf.getWriter(Medium.JSON, os);
-                break;
-            case EMULATOR_LONGOPT:
-                // Scrittura properties ad uso emulatore
-                writer = maf.getWriter(Medium.PROPERTIES, os);
-                break;
-            case TO_STRING_LONGOPT:
-                // Utilizzo DTO.toString()
-                writer = maf.getWriter(Medium.TO_STRING, os);
-                break;
-            // FIXME: aggiungere opzione per scrivere su pannello
-            default:
-                throw new AssertionError("Unhandled output option --" + o.getLongOpt());
-        }
-
-        if ("-".equals(cmd.getOptionValue(o))) {
-            // nel caso di stdout passo null a Destination in modo che non venga chiuso (intanto Writer ha già memorizzato lo stream)
-            os = null;
-        }
-
         return new Destination(writer, facade, os);
+    }
+
+    private static void restrictToOwner(Path path)
+    {
+        PosixFileAttributeView  posix = Files.getFileAttributeView(path, PosixFileAttributeView.class);
+
+        if (posix != null) {
+            Set<PosixFilePermission>    desiredPermissions = PosixFilePermissions.fromString(Files.isDirectory(path) ? "rwx------" : "rw-------");
+
+            try {
+                posix.setPermissions(desiredPermissions);
+
+                if (posix.readAttributes().permissions().equals(desiredPermissions)) return;
+                // else: go on and log the warning
+            } catch (IOException e) {
+                // go on and log the warning
+            }
+        }
+
+        AclFileAttributeView    acl = Files.getFileAttributeView(path, AclFileAttributeView.class);
+
+        if (acl != null) {
+            try {
+                acl.setAcl(Collections.singletonList(AclEntry.newBuilder()
+                        .setType(AclEntryType.ALLOW)
+                        .setPrincipal(acl.getOwner())
+                        .setPermissions(EnumSet.allOf(AclEntryPermission.class))
+                        .build()));
+                return;
+            } catch (IOException e) {
+                // go on and log the warning
+            }
+        }
+
+        logger.warn("Cannot restrict permissions on {}: neither POSIX nor ACL attributes supported, permission error or volume unsupported operation", path);
     }
 
     // Prints the usage (on standard output for status 0, on standard error otherwise) and terminates the JVM

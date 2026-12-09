@@ -22,4 +22,12 @@ public interface ModelWriter {
      * @throws IOException if writing fails
      */
     void write(Model model) throws ElkrommException, IOException;
+
+    /**
+     * Verify model compatibility with destination. Only overridden in {@link PanelWriter#verify(Model)}.
+     *
+     * @param model the model to verify
+     * @throws ElkrommException if the model is not writable to the destination or reading fails
+     */
+    default void verify(Model model) throws ElkrommException { }
 }
