@@ -48,7 +48,7 @@ import org.slf4j.LoggerFactory;
  * </ul>
  * Use {@code -} as file name to write to standard output, at most once per run.
  * <p>
- * With {@code -H}, the options {@code -P} (TCP port, default {@value #DEFAULT_PORT}) and
+ * With {@code -H}, the options {@code -P} (TCP port, default {@value Config#D_PORT}) and
  * {@code -t} (technician user PIN) are accepted; if the PIN is not given it is taken from the
  * environment variable {@value #ENV_PIN_NAME} and, failing that, asked on the console. Both
  * options are rejected when reading from a file. The plant code can be set with {@code -c}.
