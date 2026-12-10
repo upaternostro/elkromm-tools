@@ -40,7 +40,7 @@ import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 public class Model {
     /**
      * Plant identification code of the panel, up to eight digits; {@code -1} until it is set. A
-     * Hi-Connect backup holds only its first four digits.
+     * Hi-Connect export holds only its first four digits.
      */
     public int                      plantCode = -1;
     /**

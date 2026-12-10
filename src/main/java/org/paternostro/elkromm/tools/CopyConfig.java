@@ -51,13 +51,13 @@ import org.slf4j.LoggerFactory;
  * Command line tool that copies the configuration of an Elkron MP-508 panel to one or more
  * outputs: files, or another live panel.
  * <p>
- * The source is either a Hi-Connect backup file ({@code -f}, or {@code -f -} for standard
+ * The source is either a Hi-Connect export file ({@code -f}, or {@code -f -} for standard
  * input) or a live panel reached over the LAN ({@code -h}); the two are mutually exclusive.
- * A file given with {@code -f} must be a Hi-Connect backup: reading JSON is not implemented yet.
+ * A file given with {@code -f} must be a Hi-Connect export: reading JSON is not implemented yet.
  * <p>
  * At least one output must be requested, and each of them receives the whole model:
  * <ul>
- * <li>{@code -B}: a Hi-Connect backup file ({@link Medium#BACKUP})</li>
+ * <li>{@code -X}: a Hi-Connect export file ({@link Medium#EXPORT})</li>
  * <li>{@code -J}: a pretty-printed JSON file ({@link Medium#JSON})</li>
  * <li>{@code -E}: a properties file in the format used by the elkromm emulator
  * ({@link Medium#PROPERTIES})</li>
@@ -101,7 +101,7 @@ public class CopyConfig {
     public static Logger  logger;
     
     /**
-     * Signature found at the start of a Hi-Connect backup file.
+     * Signature found at the start of a Hi-Connect export file.
      */
     public static final String  MAGIC = "MP508V02";
     /**
@@ -127,7 +127,7 @@ public class CopyConfig {
     public static final int     EXIT_STATUS_IO_ERROR = 2;
 
     // Command line options
-    private static final String BACKUP_LONGOPT = "backup";
+    private static final String EXPORT_LONGOPT = "export";
     private static final String JSON_LONGOPT = "json";
     private static final String EMULATOR_LONGOPT = "emulator";
     private static final String TO_STRING_LONGOPT = "to-string";
@@ -166,8 +166,8 @@ public class CopyConfig {
                             .desc("technician user PIN (if omitted, read from env " + ENV_PIN_NAME + " or prompted, default " + Config.D_TECHNICAL_CODE + ")")
                             .type(Integer.class)
                             .get();
-    private static final Option CMDLINE_OPT_BACKUP = Option.builder("B")
-                            .longOpt(BACKUP_LONGOPT)
+    private static final Option CMDLINE_OPT_EXPORT = Option.builder("X")
+                            .longOpt(EXPORT_LONGOPT)
                             .hasArg()
                             .desc("file to write (use \"-\" to write to standard output)")
                             .type(File.class)
@@ -226,7 +226,6 @@ public class CopyConfig {
                             .longOpt("backup-dir")
                             .hasArg()
                             .desc("backup directory")
-                            .type(File.class)
                             .get();
 
     /**
@@ -316,7 +315,7 @@ public class CopyConfig {
         options.addOption(CMDLINE_OPT_TECH_PIN);
 
         // outputs
-        options.addOption(CMDLINE_OPT_BACKUP)
+        options.addOption(CMDLINE_OPT_EXPORT)
                 .addOption(CMDLINE_OPT_JSON)
                 .addOption(CMDLINE_OPT_EMU_PROPS)
                 .addOption(CMDLINE_OPT_TO_STRING)
@@ -358,7 +357,7 @@ public class CopyConfig {
 
         setupLogger();
 
-        Option[]            outputs = { CMDLINE_OPT_BACKUP, CMDLINE_OPT_JSON, CMDLINE_OPT_EMU_PROPS, CMDLINE_OPT_TO_STRING, CMDLINE_OPT_DST_HOST };
+        Option[]            outputs = { CMDLINE_OPT_EXPORT, CMDLINE_OPT_JSON, CMDLINE_OPT_EMU_PROPS, CMDLINE_OPT_TO_STRING, CMDLINE_OPT_DST_HOST };
         int                 outputCount = 0;
         int                 stdoutUsage = 0;
 
@@ -413,7 +412,7 @@ public class CopyConfig {
         Model               model = null;
 
         try (Source src = openSource(cmd, options, plantCode)) {
-            model = src.reader.read(); // se l'input non è da host (sto leggendo un file o stdin) e questa read fallisce, forse l'input è JSON e non backup binario
+            model = src.reader.read(); // se l'input non è da host (sto leggendo un file o stdin) e questa read fallisce, forse l'input è JSON e non export binario
 
             model.plantCode = plantCode;
         } catch (Exception e) {
@@ -549,7 +548,7 @@ public class CopyConfig {
                 }
             }
 
-            reader = maf.getReader(Medium.BACKUP, is);
+            reader = maf.getReader(Medium.EXPORT, is);
 
             if ("-".equals(cmd.getOptionValue(CMDLINE_OPT_FILE))) {
                 // nel caso di stdin passo null a Source in modo che non venga chiuso (intanto Reader ha già memorizzato lo stream)
@@ -693,7 +692,7 @@ public class CopyConfig {
                     fileCreated = true;
                     restrictToOwner(backupFile);
 
-                    ModelWriter backupWriter = maf.getWriter(Medium.BACKUP, backupOS);
+                    ModelWriter backupWriter = maf.getWriter(Medium.EXPORT, backupOS);
 
                     backupWriter.write(backup);
                     logger.info("Backup saved to {}", backupFile);
@@ -732,9 +731,9 @@ public class CopyConfig {
             }
 
             switch (o.getLongOpt()) {
-                case BACKUP_LONGOPT:
+                case EXPORT_LONGOPT:
                     // Scrittura binaria a partire dal modello deserializzato
-                    writer = maf.getWriter(Medium.BACKUP, os);
+                    writer = maf.getWriter(Medium.EXPORT, os);
                     break;
                 case JSON_LONGOPT:
                     // Scrittura JSON
@@ -811,7 +810,7 @@ public class CopyConfig {
             MethodHandles.lookup().lookupClass().getSimpleName(), 
             "Copies Elkron MP-508 configuration", 
             options, 
-            "Just one between -" + CMDLINE_OPT_BACKUP.getOpt()
+            "Just one between -" + CMDLINE_OPT_EXPORT.getOpt()
                 + ", -" + CMDLINE_OPT_JSON.getOpt()
                 + ", -" + CMDLINE_OPT_EMU_PROPS.getOpt()
                 + " and -" + CMDLINE_OPT_TO_STRING.getOpt()

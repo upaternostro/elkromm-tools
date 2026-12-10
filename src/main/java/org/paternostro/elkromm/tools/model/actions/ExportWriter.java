@@ -15,7 +15,7 @@ import org.paternostro.elkromm.tools.CopyConfig;
 import org.paternostro.elkromm.tools.model.Model;
 
 /**
- * Writes a model as a Hi-Connect backup file ({@link org.paternostro.elkromm.tools.Medium#BACKUP}).
+ * Writes a model as a Hi-Connect export file ({@link org.paternostro.elkromm.tools.Medium#EXPORT}).
  * <p>
  * The file starts with the {@link CopyConfig#MAGIC} signature, followed by one command for each
  * part of the model. Every payload is serialized with the elkromm serializers and split into
@@ -25,14 +25,14 @@ import org.paternostro.elkromm.tools.model.Model;
  * <p>
  * Copyright Ugo Paternostro 2026. Licensed under the EUPL-1.2 or later.
  */
-public class BackupWriter extends AbstractStreamWriter implements ModelWriter
+public class ExportWriter extends AbstractStreamWriter implements ModelWriter
 {
     /**
      * Creates the writer.
      *
      * @param param the stream to write to
      */
-    public BackupWriter(OutputStream param)
+    public ExportWriter(OutputStream param)
     {
         super(param);
     }

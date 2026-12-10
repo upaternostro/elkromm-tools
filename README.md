@@ -2,7 +2,7 @@
 
 Command line tools built on [elkromm](https://github.com/upaternostro/elkromm), the Java
 library that speaks Elkron's alarm protocol. They work on the configuration of an Elkron
-MP-508 control panel: they copy it from a Hi-Connect backup file or from a live panel to other
+MP-508 control panel: they copy it from a Hi-Connect export file or from a live panel to other
 formats, or to another live panel.
 
 **Status: work in progress.** Nothing has been released yet (`0.1-SNAPSHOT`), and parts of
@@ -35,10 +35,10 @@ elkromm [emulator](https://github.com/upaternostro/elkromm#emulator), not agains
 ## Features
 
 - Copy the configuration of a panel to one or more destinations in a single run, reading it from:
-  - a Hi-Connect backup file (or standard input)
+  - a Hi-Connect export file (or standard input)
   - a live panel, over the LAN
 - Destinations:
-  - a Hi-Connect backup file, rebuilt from the decoded configuration
+  - a Hi-Connect export file, rebuilt from the decoded configuration
   - a pretty-printed JSON file
   - a properties file for the elkromm [emulator](https://github.com/upaternostro/elkromm#emulator)
   - a plain-text dump of the configuration objects (`toString()`), meant for debugging
@@ -87,12 +87,12 @@ Exactly one source is required, and at least one output (a file, or a destinatio
 | Option | Description |
 |---|---|
 | `-?`, `--help` | Print the usage and exit |
-| `-f`, `--file <file>` | Source: a Hi-Connect backup file; use `-` to read from standard input |
+| `-f`, `--file <file>` | Source: a Hi-Connect export file; use `-` to read from standard input |
 | `-h`, `--host <host>` | Source: IP address or host name of a live panel |
 | `-c`, `--plant-code <code>` | Plant code (default `55555555`) |
 | `-p`, `--port <port>` | TCP port of the source panel (default `8030`); only with `--host` |
 | `-t`, `--tech-pin <pin>` | Technician user PIN of the source panel; only with `--host` |
-| `-B`, `--backup <file>` | Output: Hi-Connect backup file; use `-` for standard output |
+| `-X`, `--export <file>` | Output: Hi-Connect export file; use `-` for standard output |
 | `-J`, `--json <file>` | Output: JSON file; use `-` for standard output |
 | `-E`, `--emulator <file>` | Output: emulator properties file; use `-` for standard output |
 | `-S`, `--to-string <file>` | Output: plain-text dump of the configuration objects; use `-` for standard output |
@@ -105,7 +105,7 @@ Exactly one source is required, and at least one output (a file, or a destinatio
 | `-d`, `--debug [all]` | Log the hex dump of the packets read and written; with `all`, log everything at debug level |
 
 `-f` and `-h` are mutually exclusive, and every file given with `-f` must be a Hi-Connect
-backup (reading JSON is not implemented yet). Standard output can be used by one output at
+export (reading JSON is not implemented yet). Standard output can be used by one output at
 most.
 
 The plant code is a number between `00000000` and `99999999`. When reading from or writing to a
@@ -121,29 +121,29 @@ error and exits with status 2.
 
 ### Examples
 
-Convert a backup made with Hi-Connect to JSON and to an emulator properties file:
+Convert an export made with Hi-Connect to JSON and to an emulator properties file:
 
 ```
-CopyConfig -f backup.cfg -J config.json -E emulator.properties
+CopyConfig -f export.cfg -J config.json -E emulator.properties
 ```
 
 Make a backup of a live panel (the PIN is asked on the console):
 
 ```
-CopyConfig -h 192.168.1.50 -c 55555555 -B panel.cfg
+CopyConfig -h 192.168.1.50 -c 55555555 -X panel.cfg
 ```
 
-Pipe a backup into JSON on standard output:
+Pipe an export into JSON on standard output:
 
 ```
 CopyConfig -f - -J - < backup.cfg
 ```
 
-Restore a backup to a panel (the backup of the panel is saved first, and the PIN and the
+Restore an export to a panel (the backup of the panel is saved first, and the PIN and the
 confirmation are asked on the console):
 
 ```
-CopyConfig -f backup.cfg -H 192.168.1.60 -C 55555555
+CopyConfig -f export.cfg -H 192.168.1.60 -C 55555555
 ```
 
 Copy the configuration of a panel to another one, and keep a JSON copy of it:
@@ -186,7 +186,7 @@ excepted: the plant code given with `-C` is only used to log in.
 
 ### Output formats
 
-- **Backup**: the same binary format written by Hi-Connect, a signature followed by the
+- **Export**: the same binary format written by Hi-Connect, a signature followed by the
   protocol packets of every part of the configuration. Only the first four digits of the plant
   code are stored.
 - **JSON**: the whole configuration, one object member per part (peripheral units, expansions

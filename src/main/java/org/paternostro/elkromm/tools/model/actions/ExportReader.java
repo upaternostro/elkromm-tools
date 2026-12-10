@@ -16,7 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Reads a Hi-Connect backup file ({@link org.paternostro.elkromm.tools.Medium#BACKUP}).
+ * Reads a Hi-Connect export file ({@link org.paternostro.elkromm.tools.Medium#EXPORT}).
  * <p>
  * The stream must start with the {@link CopyConfig#MAGIC} signature. The packets that follow are
  * put together (a payload can span several packets), deserialized with the elkromm serializers
@@ -27,19 +27,19 @@ import org.slf4j.LoggerFactory;
  * <p>
  * Copyright Ugo Paternostro 2026. Licensed under the EUPL-1.2 or later.
  */
-public class BackupReader extends AbstractStreamReader implements ModelReader
+public class ExportReader extends AbstractStreamReader implements ModelReader
 {
     /**
      * Logger of this class.
      */
-    public static final Logger logger = LoggerFactory.getLogger(BackupReader.class);
+    public static final Logger logger = LoggerFactory.getLogger(ExportReader.class);
 
     /**
      * Creates the reader.
      *
      * @param param the stream to read from
      */
-    public BackupReader(InputStream param)
+    public ExportReader(InputStream param)
     {
         super(param);
     }

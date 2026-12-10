@@ -6,7 +6,7 @@ import java.io.OutputStream;
 import org.paternostro.elkromm.ElkrommFacade;
 
 /**
- * An external representation of the model: a backup file, a JSON file, the
+ * An external representation of the model: an export file, a JSON file, the
  * panel itself...
  * <p>
  * The type parameters are the type of the parameter needed to read from the
@@ -28,10 +28,10 @@ import org.paternostro.elkromm.ElkrommFacade;
  */
 public final class Medium<R, W> {
     /**
-     * Hi-Connect backup file: a binary stream that starts with {@link CopyConfig#MAGIC}. The
+     * Hi-Connect export file: a binary stream that starts with {@link CopyConfig#MAGIC}. The
      * parameter is the stream to read from or to write to.
      */
-    public static final Medium<InputStream, OutputStream>       BACKUP      = readWrite("backup");
+    public static final Medium<InputStream, OutputStream>       EXPORT      = readWrite("export");
     /**
      * The panel itself (or the elkromm emulator). The parameter is an {@link ElkrommFacade} that
      * the caller has already connected and logged in, and will log out and close.
