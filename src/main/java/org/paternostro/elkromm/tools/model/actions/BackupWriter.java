@@ -19,8 +19,9 @@ import org.paternostro.elkromm.tools.model.Model;
  * <p>
  * The file starts with the {@link CopyConfig#MAGIC} signature, followed by one command for each
  * part of the model. Every payload is serialized with the elkromm serializers and split into
- * packets of at most {@link ElkrommFacade#MAX_DATA_LENGTH} bytes, all carrying
- * {@link Model#plantCode}. Keypads and readers are written only if the model has them.
+ * packets of at most {@link ElkrommFacade#MAX_DATA_LENGTH} bytes, all carrying the first four
+ * digits of {@link Model#plantCode}, the only ones the format can hold. Keypads and readers are
+ * written only if the model has them.
  * <p>
  * Copyright Ugo Paternostro 2026. Licensed under the EUPL-1.2 or later.
  */

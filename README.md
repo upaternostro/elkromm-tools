@@ -2,8 +2,8 @@
 
 Command line tools built on [elkromm](https://github.com/upaternostro/elkromm), the Java
 library that speaks Elkron's alarm protocol. They work on the configuration of an Elkron
-MP-508 control panel: today they copy it from a Hi-Connect backup file or from a live panel
-to other formats.
+MP-508 control panel: they copy it from a Hi-Connect backup file or from a live panel to other
+formats, or to another live panel.
 
 **Status: work in progress.** Nothing has been released yet (`0.1-SNAPSHOT`), and parts of
 the tools are still missing (see the [Roadmap](#roadmap)).
@@ -26,18 +26,25 @@ without warranty of any kind, as detailed in the EUPL v1.2 (see [License](#licen
 It must not be relied upon as the sole means of protecting life, property, or safety.
 Use entirely at your own risk.
 
-At the moment the tools only *read* from the panel: nothing is written to it.
+The tools can also **write** to a panel, replacing its configuration (see
+[Writing to a panel](#writing-to-a-panel)). This is a destructive operation: the tools check the
+destination and save a backup of it first, but a failed write can still leave the panel with a
+mix of the old and the new configuration. So far writing has been tested only against the
+elkromm [emulator](https://github.com/upaternostro/elkromm#emulator), not against a real panel.
 
 ## Features
 
-- Copy the configuration of a panel to one or more files in a single run, reading it from:
+- Copy the configuration of a panel to one or more destinations in a single run, reading it from:
   - a Hi-Connect backup file (or standard input)
   - a live panel, over the LAN
-- Output formats:
+- Destinations:
   - a Hi-Connect backup file, rebuilt from the decoded configuration
   - a pretty-printed JSON file
-  - a properties file for the elkromm [emulator](https://github.com/upaternostro/elkromm#emulator).
-    The format cannot express the whole configuration (see [Output formats](#output-formats))
+  - a properties file for the elkromm [emulator](https://github.com/upaternostro/elkromm#emulator)
+  - a plain-text dump of the configuration objects (`toString()`), meant for debugging
+  - a live panel, whose configuration is replaced (see [Writing to a panel](#writing-to-a-panel))
+- Before writing to a panel the tools check that it matches the configuration to write, save a
+  backup of it, ask for confirmation, and verify every block they write
 - Readers and writers are pluggable: new formats can be added without touching the tool
   (see [Adding a medium](#adding-a-medium))
 
@@ -60,14 +67,14 @@ The tool is `org.paternostro.elkromm.tools.CopyConfig`, the main class of the ja
 release archive (`.zip` or `.tar.gz`) and run:
 
 ```
-java -jar elkromm-tools-<version>.jar -h
+java -jar elkromm-tools-<version>.jar -?
 ```
 
 The `lib` folder, which holds the dependencies, must stay next to the jar. The same works on a
 local build (see [Compile](#compile)), straight from the `target` folder:
 
 ```
-java -jar target/elkromm-tools-<version>.jar -h
+java -jar target/elkromm-tools-<version>.jar -?
 ```
 
 The same class can also be started from an IDE. In the examples below `CopyConfig` stands for
@@ -75,64 +82,121 @@ the command above.
 
 ### Options
 
-Exactly one source is required, and at least one output.
+Exactly one source is required, and at least one output (a file, or a destination panel).
 
 | Option | Description |
 |---|---|
-| `-h`, `--help` | Print the usage and exit |
+| `-?`, `--help` | Print the usage and exit |
 | `-f`, `--file <file>` | Source: a Hi-Connect backup file; use `-` to read from standard input |
-| `-H`, `--host <host>` | Source: IP address or host name of a live panel |
+| `-h`, `--host <host>` | Source: IP address or host name of a live panel |
 | `-c`, `--plant-code <code>` | Plant code (default `55555555`) |
-| `-P`, `--port <port>` | TCP port of the panel (default `8030`); only with `--host` |
-| `-t`, `--tech-pin <pin>` | Technician user PIN; only with `--host` |
-| `-b`, `--backup <file>` | Output: Hi-Connect backup file; use `-` for standard output |
-| `-j`, `--json <file>` | Output: JSON file; use `-` for standard output |
-| `-p`, `--properties <file>` | Output: emulator properties file; use `-` for standard output |
+| `-p`, `--port <port>` | TCP port of the source panel (default `8030`); only with `--host` |
+| `-t`, `--tech-pin <pin>` | Technician user PIN of the source panel; only with `--host` |
+| `-B`, `--backup <file>` | Output: Hi-Connect backup file; use `-` for standard output |
+| `-J`, `--json <file>` | Output: JSON file; use `-` for standard output |
+| `-E`, `--emulator <file>` | Output: emulator properties file; use `-` for standard output |
+| `-S`, `--to-string <file>` | Output: plain-text dump of the configuration objects; use `-` for standard output |
+| `-H`, `--dst-host <host>` | Output: IP address or host name of the destination panel, to write to |
+| `-P`, `--dst-port <port>` | TCP port of the destination panel (default `8030`); only with `--dst-host` |
+| `-C`, `--dst-plant-code <code>` | Plant code of the destination panel (default `55555555`); only with `--dst-host` |
+| `-T`, `--dst-tech-pin <pin>` | Technician user PIN of the destination panel; only with `--dst-host` |
+| `--overwrite-without-asking` | Do not ask for confirmation before overwriting the destination panel; only with `--dst-host` |
+| `--backup-dir <dir>` | Directory where the backup of the destination panel is saved; only with `--dst-host` |
+| `-d`, `--debug [all]` | Log the hex dump of the packets read and written; with `all`, log everything at debug level |
 
-`-f` and `-H` are mutually exclusive, and every file given with `-f` must be a Hi-Connect
+`-f` and `-h` are mutually exclusive, and every file given with `-f` must be a Hi-Connect
 backup (reading JSON is not implemented yet). Standard output can be used by one output at
 most.
 
-When reading from a panel and `--tech-pin` is missing, the PIN is read from the environment
-variable `ELKROMM_PIN` and, failing that, asked on the console. Passing a PIN on the command
-line leaves it in the shell history and in the process list, so the variable or the prompt are
-preferable.
+The plant code is a number between `00000000` and `99999999`. When reading from or writing to a
+panel and the technician PIN is missing, the PIN is read from the environment variable
+`ELKROMM_PIN` (`ELKROMM_DST_PIN` for the destination panel) and, failing that, asked on the
+console; if there is no console either, the default PIN of the emulator is used. Passing a PIN on
+the command line leaves it in the shell history and in the process list, so the variable or the
+prompt are preferable.
 
-On bad arguments the tool prints the usage on standard error and exits with status 1. If the source
-cannot be read, or an output cannot be written, it logs the error and exits with status 2.
+On bad arguments the tool prints the usage on standard error and exits with status 1. If the
+source cannot be read, or an output cannot be written (a destination panel included), it logs the
+error and exits with status 2.
 
 ### Examples
 
 Convert a backup made with Hi-Connect to JSON and to an emulator properties file:
 
 ```
-CopyConfig -f backup.cfg -c 55555555 -j config.json -p emulator.properties
+CopyConfig -f backup.cfg -J config.json -E emulator.properties
 ```
 
 Make a backup of a live panel (the PIN is asked on the console):
 
 ```
-CopyConfig -H 192.168.1.50 -c 55555555 -b panel.cfg
+CopyConfig -h 192.168.1.50 -c 55555555 -B panel.cfg
 ```
 
 Pipe a backup into JSON on standard output:
 
 ```
-CopyConfig -f - -c 55555555 -j - < backup.cfg
+CopyConfig -f - -J - < backup.cfg
 ```
+
+Restore a backup to a panel (the backup of the panel is saved first, and the PIN and the
+confirmation are asked on the console):
+
+```
+CopyConfig -f backup.cfg -H 192.168.1.60 -C 55555555
+```
+
+Copy the configuration of a panel to another one, and keep a JSON copy of it:
+
+```
+CopyConfig -h 192.168.1.50 -H 192.168.1.60 -J config.json
+```
+
+### Writing to a panel
+
+With `--dst-host` the configuration read from the source replaces the one of the destination
+panel. The run goes through these steps:
+
+1. If `--overwrite-without-asking` is not given and there is no console to ask the confirmation
+   on, the tool stops before connecting to the panel, with status 1.
+2. It connects to the destination panel and checks that it can receive the configuration: it
+   must have the same expansions, keypads and readers, at the same addresses, as the source,
+   and no partition may be armed. All the differences found are reported together.
+3. It reads the whole configuration of the destination panel and saves it as a backup in
+   `~/.elkromm/backups` (or in the directory given with `--backup-dir`), in a file named
+   `<host>-before-restore-<yyyyMMdd-HHmmss>.cfg`. The file is readable only by its owner, as it
+   holds the whole configuration of the alarm system, and so is the directory when the tool
+   creates it. If
+   the backup cannot be saved, nothing is written to the panel. Its path is logged.
+4. It asks the confirmation (`[y/N]`), unless `--overwrite-without-asking` was given.
+5. It writes the configuration one block at a time: areas and partitions, users, keys,
+   expansions, keypads (only if the panel has them), readers (same), phone numbers and sending
+   codes, phone parameters, PSTN/GSM, SMS, C200B parameters, time programmer and parameters
+   enablings.
+
+Before the first block and after every one the tool reads the checksums kept by the panel and
+checks all of them. It stops at the first problem: a block that did not get the checksum it
+should have, or a block, written or not, that someone else (for example from a keypad) changed
+in the meantime. Nothing is rolled
+back: the panel keeps the blocks written so far, and the backup saved at step 3 is the way to
+restore it. The error tells which block failed.
+
+The configuration written is the one of the source, plant code and PIN of the destination
+excepted: the plant code given with `-C` is only used to log in.
 
 ### Output formats
 
 - **Backup**: the same binary format written by Hi-Connect, a signature followed by the
-  protocol packets of every part of the configuration.
+  protocol packets of every part of the configuration. Only the first four digits of the plant
+  code are stored.
 - **JSON**: the whole configuration, one object member per part (peripheral units, expansions
   with their inputs and outputs, keypads, readers, time programmer, areas and partitions, phone
   parameters and numbers, C200B parameters, SMS, PSTN/GSM, users, keys, parameters enablings).
-- **Properties**: only the number of peripheral units, areas, partitions, inputs and outputs, in
-  the format read by the elkromm emulator. Values equal to the emulator defaults are left out,
-  and so are unused inputs and outputs. Users, keys, phone numbers and the other parts of the
-  configuration cannot be expressed in this format, so this output is partial by design and
-  cannot be read back.
+- **Properties**: the whole configuration, in the format read by the elkromm emulator. Values
+  equal to the emulator defaults are left out, and so are unused inputs and outputs. It cannot
+  be read back by this tool.
+- **To string**: the output of the `toString()` method of every part of the configuration. It
+  is meant for debugging and has no fixed layout.
 
 ## Project structure
 
@@ -190,8 +254,9 @@ the Maven Javadoc plugin, `target/reports/apidocs`; the exact location depends o
 
 ## Roadmap
 
-* read JSON, so that a JSON file can be used as a source
-* restore a configuration to a panel
+* read JSON and properties, and detect the format of the file given with `-f`
+* options for the connection to the panels (timeouts and keep alive)
+* a `--dry-run` option, to check and back up a destination panel without writing to it
 * a tool to compare two configurations
 * tests
 

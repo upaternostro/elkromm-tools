@@ -43,13 +43,14 @@ public final class Medium<R, W> {
      */
     public static final Medium<InputStream, OutputStream>       JSON        = readWrite("json");
     /**
-     * Properties in the format used by the elkromm emulator. Write only, and partial: it holds the
-     * number of peripheral units, areas, partitions, inputs and outputs, leaving out the rest of the
-     * configuration (users, keys, phone numbers...), and values equal to the emulator defaults are
-     * omitted. The parameter is the stream to write to.
+     * Properties in the format used by the elkromm emulator. Write only (there is no reader yet);
+     * values equal to the emulator defaults are omitted. The parameter is the stream to write to.
      */
     public static final Medium<Unsupported, OutputStream>       PROPERTIES  = writeOnly("properties");
-    
+    /**
+     * Plain-text dump of the model, made of the {@code toString()} of its parts, meant for
+     * debugging: the layout is not fixed. Write only. The parameter is the stream to write to.
+     */
     public static final Medium<Unsupported, OutputStream>       TO_STRING   = writeOnly("toString");
 
     private final String    name;

@@ -16,8 +16,9 @@ import org.paternostro.elkromm.tools.Medium;
  * providers are registered through the {@code register*()} methods.
  * <p>
  * The factory is a singleton ({@link #getFactory()}) that already knows the readers and writers
- * of the four built-in media ({@link Medium#BACKUP}, {@link Medium#PANEL}, {@link Medium#JSON},
- * {@link Medium#PROPERTIES}, the latter write only). More can be added with
+ * of the built-in media ({@link Medium#BACKUP}, {@link Medium#PANEL}, {@link Medium#JSON},
+ * {@link Medium#PROPERTIES} and {@link Medium#TO_STRING}); the last two are write only, and
+ * reading JSON is not implemented yet. More can be added with
  * {@link #registerReader(Medium, ReaderProvider)} and
  * {@link #registerWriter(Medium, WriterProvider)}: registration is not synchronized, so do it
  * at start-up.
@@ -58,7 +59,7 @@ public class ModelActionFactory {
         this.registerWriter(Medium.PANEL,       PanelWriter::new);
         this.registerReader(Medium.JSON,        JSONReader::new);
         this.registerWriter(Medium.JSON,        JSONWriter::new);
-        // no reader for Medium.PROPERTIES: its content is incomplete
+        // no reader for Medium.PROPERTIES yet
         this.registerWriter(Medium.PROPERTIES,  PropertiesWriter::new);
         // no reader for Medium.TO_STRING
         this.registerWriter(Medium.TO_STRING,   ToStringWriter::new);

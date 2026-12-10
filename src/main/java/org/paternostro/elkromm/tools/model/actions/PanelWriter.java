@@ -17,10 +17,25 @@ import org.paternostro.elkromm.dto.SystemStatus;
 import org.paternostro.elkromm.tools.model.Model;
 
 /**
- * Writes a model to a panel ({@link org.paternostro.elkromm.tools.Medium#PANEL}), restoring its
- * configuration.
+ * Writes a model to a panel ({@link org.paternostro.elkromm.tools.Medium#PANEL}), replacing its
+ * configuration, through a logged-in facade.
  * <p>
- * Not implemented yet: {@link #write(Model)} throws {@link UnsupportedOperationException}.
+ * The panel is checked first by {@link #verify(Model)}, which {@link #write(Model)} calls by
+ * itself if nobody did. The model is then written one block at a time: areas and partitions,
+ * users, keys, expansions, keypads, readers, phone numbers and sending codes, phone parameters,
+ * PSTN/GSM, SMSs, C200B parameters, time programmer and parameters enablings; keypads and readers
+ * only if the model has them. Every block is serialized before the first one is written.
+ * <p>
+ * Before the first block, and after each one, the checksums kept by the panel are read and all of
+ * them are checked: a block already written must have the checksum of what was written, and one
+ * not written yet must still have the checksum it had when the panel was verified, otherwise
+ * someone else (for instance from a keypad) has changed it. At the first mismatch the writer
+ * stops by throwing an exception that names the block. Nothing is rolled back: the panel keeps
+ * the blocks written until then, so the caller should have saved its configuration beforehand.
+ * <p>
+ * The plant code and PIN used are those of the facade: {@link Model#plantCode} is not written.
+ * The writer remembers the state of the panel read by {@link #verify(Model)} until
+ * {@link #write(Model)} ends, successfully or not.
  * <p>
  * Copyright Ugo Paternostro 2026. Licensed under the EUPL-1.2 or later.
  */
@@ -58,6 +73,16 @@ public class PanelWriter extends AbstractPanelAction implements ModelWriter
         }
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * The panel must have the same expansions, keypads and readers as the model, at the same
+     * addresses, and no partition may be armed. When the check passes, the checksums of the panel
+     * are read and kept as the reference for {@link #write(Model)}.
+     *
+     * @throws ElkrommException if the check fails (the message lists all the differences found)
+     *         or the panel cannot be read
+     */
     @Override
     public void verify(Model model) throws ElkrommException
     {
@@ -169,6 +194,15 @@ public class PanelWriter extends AbstractPanelAction implements ModelWriter
         return blocks;
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Calls {@link #verify(Model)} first, unless it has been called since the last write. The
+     * panel may be left partially written if this method throws.
+     *
+     * @throws ElkrommException if the check fails, a block does not read back as written, a block
+     *         is changed by someone else (the message names it), or the panel does not answer
+     */
     @Override
     public void write(Model model) throws ElkrommException, IOException {
         if (baseline == null) {

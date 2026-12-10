@@ -12,7 +12,11 @@ import org.paternostro.elkromm.dto.Reader;
 import org.paternostro.elkromm.tools.model.Model;
 
 /**
- * Dumps the {@link Model} using DTOs' {@code toString()} methods.
+ * Dumps the {@link Model} using DTOs' {@code toString()} methods. The layout is meant for people
+ * and has no fixed format.
+ * <p>
+ * Expansions, keypads and readers are optional; {@code areasAndPartitions}, {@code keys} and
+ * {@code users} must be present in the model.
  * <p>
  * Copyright Ugo Paternostro 2026. Licensed under the EUPL-1.2 or later.
  */

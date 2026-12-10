@@ -49,30 +49,48 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Command line tool that copies the configuration of an Elkron MP-508 panel to one or more
- * output files.
+ * outputs: files, or another live panel.
  * <p>
  * The source is either a Hi-Connect backup file ({@code -f}, or {@code -f -} for standard
- * input) or a live panel reached over the LAN ({@code -H}); the two are mutually exclusive.
+ * input) or a live panel reached over the LAN ({@code -h}); the two are mutually exclusive.
  * A file given with {@code -f} must be a Hi-Connect backup: reading JSON is not implemented yet.
  * <p>
  * At least one output must be requested, and each of them receives the whole model:
  * <ul>
- * <li>{@code -b}: a Hi-Connect backup file ({@link Medium#BACKUP})</li>
- * <li>{@code -j}: a pretty-printed JSON file ({@link Medium#JSON})</li>
- * <li>{@code -p}: a properties file in the format used by the elkromm emulator
- * ({@link Medium#PROPERTIES}), which only holds part of the configuration</li>
+ * <li>{@code -B}: a Hi-Connect backup file ({@link Medium#BACKUP})</li>
+ * <li>{@code -J}: a pretty-printed JSON file ({@link Medium#JSON})</li>
+ * <li>{@code -E}: a properties file in the format used by the elkromm emulator
+ * ({@link Medium#PROPERTIES})</li>
+ * <li>{@code -S}: a plain-text dump of the configuration objects ({@link Medium#TO_STRING}),
+ * meant for debugging</li>
+ * <li>{@code -H}: a live panel ({@link Medium#PANEL}), whose configuration is replaced</li>
  * </ul>
  * Use {@code -} as file name to write to standard output, at most once per run.
  * <p>
- * With {@code -H}, the options {@code -P} (TCP port, default {@value Config#D_PORT}) and
+ * With {@code -h}, the options {@code -p} (TCP port, default {@value Config#D_PORT}) and
  * {@code -t} (technician user PIN) are accepted; if the PIN is not given it is taken from the
  * environment variable {@value #ENV_PIN_NAME} and, failing that, asked on the console. Both
  * options are rejected when reading from a file. The plant code can be set with {@code -c}.
  * <p>
+ * With {@code -H}, the options {@code -P} (TCP port), {@code -C} (plant code), {@code -T}
+ * (technician user PIN, which can also come from the environment variable
+ * {@value #ENV_DST_PIN_NAME}, or from the console), {@code --backup-dir} and
+ * {@code --overwrite-without-asking} are accepted, and rejected without it. Before anything is
+ * written the destination panel is checked (see
+ * {@link org.paternostro.elkromm.tools.model.actions.PanelWriter#verify(Model)}), its
+ * configuration is saved in a backup file, readable only by its owner, in the directory given
+ * with {@code --backup-dir} (by default {@code ~/.elkromm/backups}), and the user is asked to
+ * confirm. Without {@code --overwrite-without-asking} a console is needed for the confirmation:
+ * when there is none, the tool stops before connecting to the panel.
+ * <p>
+ * With {@code -d} the packets exchanged with the panels are logged; {@code -d all} logs
+ * everything at debug level.
+ * <p>
  * Exit status: 0 on success; 1 when the arguments are not valid (the usage is printed on standard
- * error; {@code -h} prints it on standard output and exits with status 0); 2 when the source cannot
- * be read, in which case no output is written, or when at least one output cannot be written: the
- * remaining outputs are still attempted. Failures are logged.
+ * error; {@code -?} prints it on standard output and exits with status 0); 2 when the source
+ * cannot be read, in which case no output is written, or when at least one output cannot be
+ * written, a destination panel included: the remaining outputs are still attempted. Failures are
+ * logged.
  * <p>
  * Copyright Ugo Paternostro 2026. Licensed under the EUPL-1.2 or later.
  */
@@ -95,8 +113,17 @@ public class CopyConfig {
      */
     public static final String  ENV_DST_PIN_NAME = "ELKROMM_DST_PIN";
 
+    /**
+     * Exit status when everything went well.
+     */
     public static final int     EXIT_STATUS_OK = 0;
+    /**
+     * Exit status when the command line arguments are not valid.
+     */
     public static final int     EXIT_STATUS_WRONG_PARAM = 1;
+    /**
+     * Exit status when the source cannot be read or an output cannot be written.
+     */
     public static final int     EXIT_STATUS_IO_ERROR = 2;
 
     // Command line options
