@@ -71,12 +71,14 @@ import org.slf4j.LoggerFactory;
  * {@code -t} (technician user PIN) are accepted; if the PIN is not given it is taken from the
  * environment variable {@value #ENV_PIN_NAME} and, failing that, asked on the console. Both
  * options are rejected when reading from a file. The plant code can be set with {@code -c}.
+ * The settings of the connection (timeouts, keep alive) can be given with {@code -o}, see
+ * {@link ConnectionOptions}; the same options are rejected when reading from a file.
  * <p>
  * With {@code -H}, the options {@code -P} (TCP port), {@code -C} (plant code), {@code -T}
  * (technician user PIN, which can also come from the environment variable
- * {@value #ENV_DST_PIN_NAME}, or from the console), {@code --backup-dir} and
- * {@code --overwrite-without-asking} are accepted, and rejected without it. Before anything is
- * written the destination panel is checked (see
+ * {@value #ENV_DST_PIN_NAME}, or from the console), {@code -O} (settings of the connection, like
+ * {@code -o}), {@code --backup-dir} and {@code --overwrite-without-asking} are accepted, and
+ * rejected without it. Before anything is written the destination panel is checked (see
  * {@link org.paternostro.elkromm.tools.model.actions.PanelWriter#verify(Model)}), its
  * configuration is saved in a backup file, readable only by its owner, in the directory given
  * with {@code --backup-dir} (by default {@code ~/.elkromm/backups}), and the user is asked to
@@ -166,6 +168,11 @@ public class CopyConfig {
                             .desc("technician user PIN (if omitted, read from env " + ENV_PIN_NAME + " or prompted, default " + Config.D_TECHNICAL_CODE + ")")
                             .type(Integer.class)
                             .get();
+    private static final Option CMDLINE_OPT_CONNECTION_OPTS = Option.builder("o")
+                            .longOpt("connection-options")
+                            .hasArg()
+                            .desc("source panel " + ConnectionOptions.DESCRIPTION)
+                            .get();
     private static final Option CMDLINE_OPT_EXPORT = Option.builder("X")
                             .longOpt(EXPORT_LONGOPT)
                             .hasArg()
@@ -212,6 +219,11 @@ public class CopyConfig {
                             .hasArg()
                             .desc("technician user PIN (if omitted, read from env " + ENV_DST_PIN_NAME + " or prompted, default " + Config.D_TECHNICAL_CODE + ")")
                             .type(Integer.class)
+                            .get();
+    private static final Option CMDLINE_OPT_DST_CONNECTION_OPTS = Option.builder("O")
+                            .longOpt("dst-connection-options")
+                            .hasArg()
+                            .desc("destination panel " + ConnectionOptions.DESCRIPTION)
                             .get();
     private static final Option CMDLINE_OPT_DEBUG = Option.builder("d")
                             .longOpt("debug")
@@ -314,6 +326,9 @@ public class CopyConfig {
         // panel parameters: PIN
         options.addOption(CMDLINE_OPT_TECH_PIN);
 
+        // panel parameters: connection options
+        options.addOption(CMDLINE_OPT_CONNECTION_OPTS);
+
         // outputs
         options.addOption(CMDLINE_OPT_EXPORT)
                 .addOption(CMDLINE_OPT_JSON)
@@ -325,6 +340,7 @@ public class CopyConfig {
         options.addOption(CMDLINE_OPT_DST_PORT)
                 .addOption(CMDLINE_OPT_DST_PLANT_CODE)
                 .addOption(CMDLINE_OPT_DST_TECH_PIN)
+                .addOption(CMDLINE_OPT_DST_CONNECTION_OPTS)
                 .addOption(CMDLINE_OPT_DST_OVERWRITE)
                 .addOption(CMDLINE_OPT_DST_BACKUP_DIR);
 
@@ -400,7 +416,7 @@ public class CopyConfig {
         }
 
         if (!cmd.hasOption(CMDLINE_OPT_DST_HOST)) {
-            Option[] illegalOptions = {CMDLINE_OPT_DST_PORT, CMDLINE_OPT_DST_PLANT_CODE, CMDLINE_OPT_DST_TECH_PIN, CMDLINE_OPT_DST_OVERWRITE, CMDLINE_OPT_DST_BACKUP_DIR};
+            Option[] illegalOptions = {CMDLINE_OPT_DST_PORT, CMDLINE_OPT_DST_PLANT_CODE, CMDLINE_OPT_DST_TECH_PIN, CMDLINE_OPT_DST_CONNECTION_OPTS, CMDLINE_OPT_DST_OVERWRITE, CMDLINE_OPT_DST_BACKUP_DIR};
 
             for (Option o : illegalOptions) {
                 if (cmd.hasOption(o)) {
@@ -409,9 +425,11 @@ public class CopyConfig {
             }
         }
 
+        ConnectionOptions   srcConnOptions = parseConnectionOptions(cmd, options, CMDLINE_OPT_CONNECTION_OPTS);
+        ConnectionOptions   dstConnOptions = parseConnectionOptions(cmd, options, CMDLINE_OPT_DST_CONNECTION_OPTS);
         Model               model = null;
 
-        try (Source src = openSource(cmd, options, plantCode)) {
+        try (Source src = openSource(cmd, options, plantCode, srcConnOptions)) {
             model = src.reader.read(); // se l'input non è da host (sto leggendo un file o stdin) e questa read fallisce, forse l'input è JSON e non export binario
 
             model.plantCode = plantCode;
@@ -423,7 +441,7 @@ public class CopyConfig {
         if (model != null) {
             for (Option o : outputs) {
                 if (cmd.hasOption(o)) {
-                    try (Destination dest = openDestination(cmd, options, o, model)) {
+                    try (Destination dest = openDestination(cmd, options, o, model, dstConnOptions)) {
                         dest.writer.write(model);
                     } catch (Exception e) {
                         logger.error("Cannot write destination --" + o.getLongOpt(), e);
@@ -441,7 +459,23 @@ public class CopyConfig {
         logger = LoggerFactory.getLogger(CopyConfig.class);
     }
 
-    private static Source openSource(CommandLine cmd, Options options, int plantCode) throws IOException, ElkrommException
+    private static ConnectionOptions parseConnectionOptions(CommandLine cmd, Options options, Option option) throws IOException
+    {
+        if (!cmd.hasOption(option)) {
+            return ConnectionOptions.defaults();
+        }
+
+        try {
+            return ConnectionOptions.parse(cmd.getOptionValue(option));
+        } catch (IllegalArgumentException e) {
+            logger.error("Error parsing --" + option.getLongOpt() + " parameter: " + e.getMessage());
+            printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Error parsing --" + option.getLongOpt() + " parameter: " + e.getMessage());
+
+            return null; // not reached, printHelpAndExit() exits
+        }
+    }
+
+    private static Source openSource(CommandLine cmd, Options options, int plantCode, ConnectionOptions connectionOptions) throws IOException, ElkrommException
     {
         ModelActionFactory  maf = ModelActionFactory.getFactory();
         ModelReader         reader;
@@ -516,10 +550,14 @@ public class CopyConfig {
                                     .getElkrommFacade(
                                         InetAddress.getByName(cmd.getOptionValue(CMDLINE_OPT_HOST)), 
                                         portNum, 
-                                        plantCode
+                                        plantCode,
+                                        connectionOptions.getConnectTimeout()
                                     );
 
             try {
+                logger.debug("Source connection options: {}", connectionOptions);
+
+                connectionOptions.apply(facade);
                 facade.connect();
                 facade.login(plantCode, pin);
                 reader = maf.getReader(Medium.PANEL, facade);
@@ -529,7 +567,7 @@ public class CopyConfig {
             }
         } else {
             // modalità file: host/port/pin non hanno senso
-            Option[] illegalOptions = {CMDLINE_OPT_PORT, CMDLINE_OPT_TECH_PIN};
+            Option[] illegalOptions = {CMDLINE_OPT_PORT, CMDLINE_OPT_TECH_PIN, CMDLINE_OPT_CONNECTION_OPTS};
 
             for (Option o : illegalOptions) {
                 if (cmd.hasOption(o)) {
@@ -559,7 +597,7 @@ public class CopyConfig {
         return new Source(reader, facade, is);
     }
 
-    private static Destination openDestination(CommandLine cmd, Options options, Option o, Model model) throws FileNotFoundException, IOException, ElkrommException
+    private static Destination openDestination(CommandLine cmd, Options options, Option o, Model model, ConnectionOptions connectionOptions) throws FileNotFoundException, IOException, ElkrommException
     {
         ModelActionFactory  maf = ModelActionFactory.getFactory();
         ModelWriter         writer = null;
@@ -657,10 +695,14 @@ public class CopyConfig {
                                     .getElkrommFacade(
                                         InetAddress.getByName(cmd.getOptionValue(CMDLINE_OPT_DST_HOST)),
                                         portNum,
-                                        plantCode
+                                        plantCode,
+                                        connectionOptions.getConnectTimeout()
                                     );
 
             try {
+                logger.debug("Destination connection options: {}", connectionOptions);
+
+                connectionOptions.apply(facade);
                 facade.connect();
                 facade.login(plantCode, pin);
 

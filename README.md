@@ -92,6 +92,7 @@ Exactly one source is required, and at least one output (a file, or a destinatio
 | `-c`, `--plant-code <code>` | Plant code (default `55555555`) |
 | `-p`, `--port <port>` | TCP port of the source panel (default `8030`); only with `--host` |
 | `-t`, `--tech-pin <pin>` | Technician user PIN of the source panel; only with `--host` |
+| `-o`, `--connection-options <options>` | Connection options of the source panel, see [Connection options](#connection-options); only with `--host` |
 | `-X`, `--export <file>` | Output: Hi-Connect export file; use `-` for standard output |
 | `-J`, `--json <file>` | Output: JSON file; use `-` for standard output |
 | `-E`, `--emulator <file>` | Output: emulator properties file; use `-` for standard output |
@@ -100,6 +101,7 @@ Exactly one source is required, and at least one output (a file, or a destinatio
 | `-P`, `--dst-port <port>` | TCP port of the destination panel (default `8030`); only with `--dst-host` |
 | `-C`, `--dst-plant-code <code>` | Plant code of the destination panel (default `55555555`); only with `--dst-host` |
 | `-T`, `--dst-tech-pin <pin>` | Technician user PIN of the destination panel; only with `--dst-host` |
+| `-O`, `--dst-connection-options <options>` | Connection options of the destination panel, see [Connection options](#connection-options); only with `--dst-host` |
 | `--overwrite-without-asking` | Do not ask for confirmation before overwriting the destination panel; only with `--dst-host` |
 | `--backup-dir <dir>` | Directory where the backup of the destination panel is saved; only with `--dst-host` |
 | `-d`, `--debug [all]` | Log the hex dump of the packets read and written; with `all`, log everything at debug level |
@@ -114,6 +116,24 @@ panel and the technician PIN is missing, the PIN is read from the environment va
 console; if there is no console either, the default PIN of the emulator is used. Passing a PIN on
 the command line leaves it in the shell history and in the process list, so the variable or the
 prompt are preferable.
+
+### Connection options
+
+`-o` and `-O` take a list of `key=value` pairs separated by commas, for instance
+`-o connect_timeout=10,read_timeout=20s`. The keys are:
+
+| Key | Description | Default |
+|---|---|---|
+| `connect_timeout` | How long to wait for the connection to the panel to be established | `10s` |
+| `read_timeout` | How long to wait for the panel to answer | `30s` |
+| `keep_alive` | `true` or `false`: turn the TCP keep alive on or off | `false` |
+
+A timeout is a number of seconds, or a number followed by `s` (seconds) or `ms` (milliseconds);
+`0` disables it. A key that is not given keeps its default, and an unknown or repeated key, or a
+value that is not valid, is an error (exit status 1) reported before connecting to any panel. The
+timeouts keep the tool from hanging on a panel that does not answer: when the read timeout
+expires the operation fails, and writing to a destination panel stops as described in
+[Writing to a panel](#writing-to-a-panel).
 
 On bad arguments the tool prints the usage on standard error and exits with status 1. If the
 source cannot be read, or an output cannot be written (a destination panel included), it logs the
@@ -255,7 +275,6 @@ the Maven Javadoc plugin, `target/reports/apidocs`; the exact location depends o
 ## Roadmap
 
 * read JSON and properties, and detect the format of the file given with `-f`
-* options for the connection to the panels (timeouts and keep alive)
 * a `--dry-run` option, to check and back up a destination panel without writing to it
 * a tool to compare two configurations
 * tests

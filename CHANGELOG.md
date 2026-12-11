@@ -25,5 +25,7 @@ First version, not released yet (`0.1-SNAPSHOT`).
   confirm (unless `--overwrite-without-asking`); the block checksums of the panel are compared
   before and after every block, stopping at the first mismatch. Tested only against the elkromm
   emulator
+- Connection options for the source and destination panels (-o, -O): connection and read timeouts,
+  keep alive
 - Pluggable media (`Medium`, `ModelReader`/`ModelWriter`, `ModelActionFactory`), to add formats
   without touching the tool
