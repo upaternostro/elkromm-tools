@@ -156,7 +156,7 @@ CopyConfig -h 192.168.1.50 -c 55555555 -X panel.cfg
 Pipe an export into JSON on standard output:
 
 ```
-CopyConfig -f - -J - < backup.cfg
+CopyConfig -f - -J - < export.cfg
 ```
 
 Restore an export to a panel (the backup of the panel is saved first, and the PIN and the
