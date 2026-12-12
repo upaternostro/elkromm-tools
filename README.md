@@ -104,6 +104,7 @@ Exactly one source is required, and at least one output (a file, or a destinatio
 | `-O`, `--dst-connection-options <options>` | Connection options of the destination panel, see [Connection options](#connection-options); only with `--dst-host` |
 | `--overwrite-without-asking` | Do not ask for confirmation before overwriting the destination panel; only with `--dst-host` |
 | `--backup-dir <dir>` | Directory where the backup of the destination panel is saved; only with `--dst-host` |
+| `--dry-run` | Check and back up the destination panel, but do not write to it; only with `--dst-host` |
 | `-d`, `--debug [all]` | Log the hex dump of the packets read and written; with `all`, log everything at debug level |
 
 `-f` and `-h` are mutually exclusive, and every file given with `-f` must be a Hi-Connect
@@ -166,6 +167,13 @@ confirmation are asked on the console):
 CopyConfig -f export.cfg -H 192.168.1.60 -C 55555555
 ```
 
+The same, but only checking that the panel can receive the export and saving its backup, without
+writing anything to it:
+
+```
+CopyConfig -f export.cfg -H 192.168.1.60 -C 55555555 --dry-run
+```
+
 Copy the configuration of a panel to another one, and keep a JSON copy of it:
 
 ```
@@ -177,8 +185,8 @@ CopyConfig -h 192.168.1.50 -H 192.168.1.60 -J config.json
 With `--dst-host` the configuration read from the source replaces the one of the destination
 panel. The run goes through these steps:
 
-1. If `--overwrite-without-asking` is not given and there is no console to ask the confirmation
-   on, the tool stops before connecting to the panel, with status 1.
+1. If neither `--overwrite-without-asking` nor `--dry-run` is given and there is no console to ask
+   the confirmation on, the tool stops before connecting to the panel, with status 1.
 2. It connects to the destination panel and checks that it can receive the configuration: it
    must have the same expansions, keypads and readers, at the same addresses, as the source,
    and no partition may be armed. All the differences found are reported together.
@@ -186,9 +194,10 @@ panel. The run goes through these steps:
    `~/.elkromm/backups` (or in the directory given with `--backup-dir`), in a file named
    `<host>-before-restore-<yyyyMMdd-HHmmss>.cfg`. The file is readable only by its owner, as it
    holds the whole configuration of the alarm system, and so is the directory when the tool
-   creates it. If
-   the backup cannot be saved, nothing is written to the panel. Its path is logged.
-4. It asks the confirmation (`[y/N]`), unless `--overwrite-without-asking` was given.
+   creates it. If the backup cannot be saved, nothing is written to the panel. Its path is
+   logged.
+4. It asks the confirmation (`[y/N]`), unless `--overwrite-without-asking` or `--dry-run` was
+   given.
 5. It writes the configuration one block at a time: areas and partitions, users, keys,
    expansions, keypads (only if the panel has them), readers (same), phone numbers and sending
    codes, phone parameters, PSTN/GSM, SMS, C200B parameters, time programmer and parameters
@@ -197,9 +206,14 @@ panel. The run goes through these steps:
 Before the first block and after every one the tool reads the checksums kept by the panel and
 checks all of them. It stops at the first problem: a block that did not get the checksum it
 should have, or a block, written or not, that someone else (for example from a keypad) changed
-in the meantime. Nothing is rolled
-back: the panel keeps the blocks written so far, and the backup saved at step 3 is the way to
-restore it. The error tells which block failed.
+in the meantime. Nothing is rolled back: the panel keeps the blocks written so far, and the
+backup saved at step 3 is the way to restore it. The error tells which block failed.
+
+With `--dry-run` the run stops after step 3: the panel is connected to, checked and backed up (the
+backup file stays where it was saved), but the confirmation is not asked and nothing is written to
+it. The tool logs "Dry run, no data written to the panel" and exits with status 0 if the check and
+the backup went well, and with status 2 if they did not. A successful dry run says that the panel
+would not be refused, not that the writing will go well. Outputs to files are written as usual.
 
 The configuration written is the one of the source, plant code and PIN of the destination
 excepted: the plant code given with `-C` is only used to log in.
@@ -275,7 +289,6 @@ the Maven Javadoc plugin, `target/reports/apidocs`; the exact location depends o
 ## Roadmap
 
 * read JSON and properties, and detect the format of the file given with `-f`
-* a `--dry-run` option, to check and back up a destination panel without writing to it
 * a tool to compare two configurations
 * tests
 

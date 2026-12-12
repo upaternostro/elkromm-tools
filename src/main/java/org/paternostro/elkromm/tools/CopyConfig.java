@@ -77,13 +77,16 @@ import org.slf4j.LoggerFactory;
  * With {@code -H}, the options {@code -P} (TCP port), {@code -C} (plant code), {@code -T}
  * (technician user PIN, which can also come from the environment variable
  * {@value #ENV_DST_PIN_NAME}, or from the console), {@code -O} (settings of the connection, like
- * {@code -o}), {@code --backup-dir} and {@code --overwrite-without-asking} are accepted, and
- * rejected without it. Before anything is written the destination panel is checked (see
+ * {@code -o}), {@code --backup-dir}, {@code --overwrite-without-asking} and {@code --dry-run}
+ * are accepted, and rejected without it. Before anything is written the destination panel is
+ * checked (see
  * {@link org.paternostro.elkromm.tools.model.actions.PanelWriter#verify(Model)}), its
  * configuration is saved in a backup file, readable only by its owner, in the directory given
  * with {@code --backup-dir} (by default {@code ~/.elkromm/backups}), and the user is asked to
  * confirm. Without {@code --overwrite-without-asking} a console is needed for the confirmation:
- * when there is none, the tool stops before connecting to the panel.
+ * when there is none, the tool stops before connecting to the panel. With {@code --dry-run} the
+ * panel is checked and its backup is saved, but nothing is written to it and no confirmation
+ * (nor console) is needed; the outputs to files are written as usual.
  * <p>
  * With {@code -d} the packets exchanged with the panels are logged; {@code -d all} logs
  * everything at debug level.
@@ -238,6 +241,7 @@ public class CopyConfig {
                             .longOpt("backup-dir")
                             .hasArg()
                             .desc("backup directory")
+                            .type(Path.class)
                             .get();
     private static final Option CMDLINE_OPT_DRY_RUN = Option.builder()
                             .longOpt("dry-run")
