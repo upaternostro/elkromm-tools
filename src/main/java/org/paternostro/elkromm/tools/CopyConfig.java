@@ -239,6 +239,10 @@ public class CopyConfig {
                             .hasArg()
                             .desc("backup directory")
                             .get();
+    private static final Option CMDLINE_OPT_DRY_RUN = Option.builder()
+                            .longOpt("dry-run")
+                            .desc("do not write anything to the panel, just verify & backup")
+                            .get();
 
     /**
      * Resource manager to cleanup source stream/connection
@@ -342,7 +346,8 @@ public class CopyConfig {
                 .addOption(CMDLINE_OPT_DST_TECH_PIN)
                 .addOption(CMDLINE_OPT_DST_CONNECTION_OPTS)
                 .addOption(CMDLINE_OPT_DST_OVERWRITE)
-                .addOption(CMDLINE_OPT_DST_BACKUP_DIR);
+                .addOption(CMDLINE_OPT_DST_BACKUP_DIR)
+                .addOption(CMDLINE_OPT_DRY_RUN);
 
         // debug (log packet dumps)
         options.addOption(CMDLINE_OPT_DEBUG);
@@ -416,7 +421,7 @@ public class CopyConfig {
         }
 
         if (!cmd.hasOption(CMDLINE_OPT_DST_HOST)) {
-            Option[] illegalOptions = {CMDLINE_OPT_DST_PORT, CMDLINE_OPT_DST_PLANT_CODE, CMDLINE_OPT_DST_TECH_PIN, CMDLINE_OPT_DST_CONNECTION_OPTS, CMDLINE_OPT_DST_OVERWRITE, CMDLINE_OPT_DST_BACKUP_DIR};
+            Option[] illegalOptions = {CMDLINE_OPT_DST_PORT, CMDLINE_OPT_DST_PLANT_CODE, CMDLINE_OPT_DST_TECH_PIN, CMDLINE_OPT_DST_CONNECTION_OPTS, CMDLINE_OPT_DST_OVERWRITE, CMDLINE_OPT_DST_BACKUP_DIR, CMDLINE_OPT_DRY_RUN};
 
             for (Option o : illegalOptions) {
                 if (cmd.hasOption(o)) {
@@ -442,12 +447,20 @@ public class CopyConfig {
             for (Option o : outputs) {
                 if (cmd.hasOption(o)) {
                     try (Destination dest = openDestination(cmd, options, o, model, dstConnOptions)) {
-                        dest.writer.write(model);
+                        if (o != CMDLINE_OPT_DST_HOST || !cmd.hasOption(CMDLINE_OPT_DRY_RUN)) dest.writer.write(model);
                     } catch (Exception e) {
                         logger.error("Cannot write destination --" + o.getLongOpt(), e);
                         status = EXIT_STATUS_IO_ERROR;
                     }
                 }
+            }
+        }
+
+        if (status == EXIT_STATUS_OK && cmd.hasOption(CMDLINE_OPT_DRY_RUN)) {
+            logger.info("Dry run, no data written to the panel");
+
+            if (System.console() != null) {
+                System.console().printf("Dry run, no data written to the panel\n");
             }
         }
 
@@ -683,7 +696,7 @@ public class CopyConfig {
                 printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong destination port number specified, expected between 1 and 65535");
             }
 
-            if (!cmd.hasOption(CMDLINE_OPT_DST_OVERWRITE)) {
+            if (!cmd.hasOption(CMDLINE_OPT_DST_OVERWRITE) && !cmd.hasOption(CMDLINE_OPT_DRY_RUN)) {
                 if (System.console() == null) {
                     // system console unavailable, bailing out
                     logger.error("System console unavailable, cannot ask confirmation, missing --" + CMDLINE_OPT_DST_OVERWRITE.getLongOpt() + " option?");
@@ -747,7 +760,7 @@ public class CopyConfig {
                     throw t;
                 }
 
-                if (!cmd.hasOption(CMDLINE_OPT_DST_OVERWRITE)) {
+                if (!cmd.hasOption(CMDLINE_OPT_DST_OVERWRITE) && !cmd.hasOption(CMDLINE_OPT_DRY_RUN)) {
                     System.console().printf("Confirm destination host (" + plantCode + "@" + cmd.getOptionValue(CMDLINE_OPT_DST_HOST) + ":" + portNum  + ") overwrite [y/N]: ");
 
                     if (!"y".equalsIgnoreCase(System.console().readLine())) {
