@@ -8,6 +8,7 @@ import java.util.SortedSet;
 
 import org.paternostro.elkromm.ElkrommException;
 import org.paternostro.elkromm.ElkrommFactory;
+import org.paternostro.elkromm.ElkrommUtils;
 import org.paternostro.elkromm.ElkronCommand;
 import org.paternostro.elkromm.packet.ElkrommPacket;
 import org.paternostro.elkromm.tools.CopyConfig;
@@ -71,7 +72,12 @@ public class ExportReader extends AbstractStreamReader implements ModelReader
                     logger.debug(packet.toString());
 
                     if (retval.plantCode == -1) {
-                        retval.plantCode = packet.getPlantCode12() * 1000000 + packet.getPlantCode34() * 10000;
+                        // the two bytes are BCD, each one holding two digits of the plant code
+                        try {
+                            retval.plantCode = ElkrommUtils.dcbByte((byte) packet.getPlantCode12()) * 1000000 + ElkrommUtils.dcbByte((byte) packet.getPlantCode34()) * 10000;
+                        } catch (IllegalArgumentException e) {
+                            throw new ElkrommException("Invalid plant code in packet " + packet, e);
+                        }
                     }
 
                     if ((payload = packet.cachePayload(cmdPayloads)) != null) {
