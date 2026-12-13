@@ -70,16 +70,22 @@ import org.slf4j.LoggerFactory;
  * With {@code -h}, the options {@code -p} (TCP port, default {@value Config#D_PORT}) and
  * {@code -t} (technician user PIN) are accepted; if the PIN is not given it is taken from the
  * environment variable {@value #ENV_PIN_NAME} and, failing that, asked on the console. Both
- * options are rejected when reading from a file. The plant code can be set with {@code -c}.
- * The settings of the connection (timeouts, keep alive) can be given with {@code -o}, see
- * {@link ConnectionOptions}; the same options are rejected when reading from a file.
+ * options are rejected when reading from a file. The settings of the connection (timeouts,
+ * keep alive) can be given with {@code -o}, see {@link ConnectionOptions}; the same options are
+ * rejected when reading from a file.
  * <p>
- * With {@code -H}, the options {@code -P} (TCP port), {@code -C} (plant code), {@code -T}
- * (technician user PIN, which can also come from the environment variable
- * {@value #ENV_DST_PIN_NAME}, or from the console), {@code -O} (settings of the connection, like
+ * The plant code in the model, and so in the outputs, is the one of the source: the code used to
+ * log in when it is a panel, the one in the file when it is an export, which holds only its first
+ * four digits. {@code -c} sets it (and completes the one of an export), and {@code -C} replaces it
+ * in every output, whatever the destination. In the same way {@code -T} sets the technician user
+ * PIN that the emulator properties hold: the PIN of the source is never saved.
+ * <p>
+ * With {@code -H}, the options {@code -P} (TCP port), {@code -O} (settings of the connection, like
  * {@code -o}), {@code --backup-dir}, {@code --overwrite-without-asking} and {@code --dry-run}
- * are accepted, and rejected without it. Before anything is written the destination panel is
- * checked (see
+ * are accepted, and rejected without it; {@code -C} and {@code -T} are also the plant code and the
+ * technician user PIN used to log in to the destination panel (the PIN can also come from the
+ * environment variable {@value #ENV_DST_PIN_NAME}, or from the console). Before anything is written
+ * the destination panel is checked (see
  * {@link org.paternostro.elkromm.tools.model.actions.PanelWriter#verify(Model)}), its
  * configuration is saved in a backup file, readable only by its owner, in the directory given
  * with {@code --backup-dir} (by default {@code ~/.elkromm/backups}), and the user is asked to
@@ -156,7 +162,7 @@ public class CopyConfig {
     private static final Option CMDLINE_OPT_PLANT_CODE = Option.builder("c")
                             .longOpt("plant-code")
                             .hasArg()
-                            .desc("plant code (default: " + Config.D_PLANT_CODE + ")")
+                            .desc("plant code of the source panel, or the one to complete the first four digits an export holds (default: " + Config.D_PLANT_CODE + " for a panel)")
                             .type(Integer.class)
                             .get();
     private static final Option CMDLINE_OPT_PORT = Option.builder("p")
@@ -214,13 +220,13 @@ public class CopyConfig {
     private static final Option CMDLINE_OPT_DST_PLANT_CODE = Option.builder("C")
                             .longOpt("dst-plant-code")
                             .hasArg()
-                            .desc("destination panel plant code (default: " + Config.D_PLANT_CODE + ")")
+                            .desc("plant code of the destination: it replaces the one of the source in every output, and logs in to the destination panel (default for the panel: " + Config.D_PLANT_CODE + ")")
                             .type(Integer.class)
                             .get();
     private static final Option CMDLINE_OPT_DST_TECH_PIN = Option.builder("T")
                             .longOpt("dst-tech-pin")
                             .hasArg()
-                            .desc("technician user PIN (if omitted, read from env " + ENV_DST_PIN_NAME + " or prompted, default " + Config.D_TECHNICAL_CODE + ")")
+                            .desc("technician user PIN of the destination: it is written to the emulator properties, and logs in to the destination panel (if omitted, the panel PIN is read from env " + ENV_DST_PIN_NAME + " or prompted, default " + Config.D_TECHNICAL_CODE + ")")
                             .type(Integer.class)
                             .get();
     private static final Option CMDLINE_OPT_DST_CONNECTION_OPTS = Option.builder("O")
@@ -408,24 +414,12 @@ public class CopyConfig {
             printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Cannot use standard output more than once");
         }
 
-        int                 plantCode = Integer.parseInt(Config.D_PLANT_CODE);
-
-        if (cmd.hasOption(CMDLINE_OPT_PLANT_CODE)) {
-            try {
-                plantCode = cmd.getParsedOptionValue(CMDLINE_OPT_PLANT_CODE);
-            } catch (ParseException e) {
-                logger.error("Error parsing --" + CMDLINE_OPT_PLANT_CODE.getLongOpt() + " parameter", e);
-                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
-            }
-
-            if (plantCode < 0 || plantCode > 99999999) {
-                logger.error("Wrong plant code specified, expected between 00000000 and 99999999");
-                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong plant code specified, expected between 00000000 and 99999999");
-            }
-        }
+        int                 plantCode = parsePlantCode(cmd, options, CMDLINE_OPT_PLANT_CODE, "plant code");
+        int                 dstPlantCode = parsePlantCode(cmd, options, CMDLINE_OPT_DST_PLANT_CODE, "destination plant code");
+        int                 dstPin = parsePin(cmd, options, CMDLINE_OPT_DST_TECH_PIN, "destination PIN");
 
         if (!cmd.hasOption(CMDLINE_OPT_DST_HOST)) {
-            Option[] illegalOptions = {CMDLINE_OPT_DST_PORT, CMDLINE_OPT_DST_PLANT_CODE, CMDLINE_OPT_DST_TECH_PIN, CMDLINE_OPT_DST_CONNECTION_OPTS, CMDLINE_OPT_DST_OVERWRITE, CMDLINE_OPT_DST_BACKUP_DIR, CMDLINE_OPT_DRY_RUN};
+            Option[] illegalOptions = {CMDLINE_OPT_DST_PORT, CMDLINE_OPT_DST_CONNECTION_OPTS, CMDLINE_OPT_DST_OVERWRITE, CMDLINE_OPT_DST_BACKUP_DIR, CMDLINE_OPT_DRY_RUN};
 
             for (Option o : illegalOptions) {
                 if (cmd.hasOption(o)) {
@@ -441,13 +435,31 @@ public class CopyConfig {
         try (Source src = openSource(cmd, options, plantCode, srcConnOptions)) {
             model = src.reader.read(); // se l'input non è da host (sto leggendo un file o stdin) e questa read fallisce, forse l'input è JSON e non export binario
 
-            model.plantCode = plantCode;
+            // from a panel it is the code used to log in; from an export, which holds only the first
+            // four digits of the code, it completes them, but only if the user gave it
+            if (cmd.hasOption(CMDLINE_OPT_HOST) || cmd.hasOption(CMDLINE_OPT_PLANT_CODE)) {
+                model.plantCode = plantCode;
+            }
         } catch (Exception e) {
             logger.error("Cannot read source", e);
             status = EXIT_STATUS_IO_ERROR;
         }
 
         if (model != null) {
+            if (cmd.hasOption(CMDLINE_OPT_DST_PLANT_CODE)) {
+                model.plantCode = dstPlantCode;
+            }
+
+            if (cmd.hasOption(CMDLINE_OPT_DST_TECH_PIN)) {
+                model.technicalPin = dstPin;
+            }
+
+            if (cmd.hasOption(CMDLINE_OPT_FILE) && !cmd.hasOption(CMDLINE_OPT_PLANT_CODE) && !cmd.hasOption(CMDLINE_OPT_DST_PLANT_CODE)
+                    && (cmd.hasOption(CMDLINE_OPT_JSON) || cmd.hasOption(CMDLINE_OPT_EMU_PROPS))) {
+                logger.warn("Plant code only partially known (an export holds just its first four digits): use --"
+                        + CMDLINE_OPT_PLANT_CODE.getLongOpt() + " or --" + CMDLINE_OPT_DST_PLANT_CODE.getLongOpt() + " to complete it");
+            }
+
             for (Option o : outputs) {
                 if (cmd.hasOption(o)) {
                     try (Destination dest = openDestination(cmd, options, o, model, dstConnOptions)) {
@@ -474,6 +486,58 @@ public class CopyConfig {
     private static void setupLogger()
     {
         logger = LoggerFactory.getLogger(CopyConfig.class);
+    }
+
+    /**
+     * Parses a plant code option, checking its range.
+     *
+     * @return the plant code, or the emulator default one if the option is not present
+     */
+    private static int parsePlantCode(CommandLine cmd, Options options, Option option, String what) throws IOException
+    {
+        int retval = Integer.parseInt(Config.D_PLANT_CODE);
+
+        if (cmd.hasOption(option)) {
+            try {
+                retval = cmd.getParsedOptionValue(option);
+            } catch (ParseException e) {
+                logger.error("Error parsing --" + option.getLongOpt() + " parameter", e);
+                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
+            }
+
+            if (retval < 0 || retval > 99999999) {
+                logger.error("Wrong " + what + " specified, expected between 00000000 and 99999999");
+                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong " + what + " specified, expected between 00000000 and 99999999");
+            }
+        }
+
+        return retval;
+    }
+
+    /**
+     * Parses a technician user PIN option, checking its range.
+     *
+     * @return the PIN, or -1 if the option is not present
+     */
+    private static int parsePin(CommandLine cmd, Options options, Option option, String what) throws IOException
+    {
+        int retval = -1;
+
+        if (cmd.hasOption(option)) {
+            try {
+                retval = cmd.getParsedOptionValue(option);
+            } catch (ParseException e) {
+                logger.error("Error parsing --" + option.getLongOpt() + " parameter", e);
+                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
+            }
+
+            if (retval < 0 || retval > 999999) {
+                logger.error("Wrong " + what + " specified, expected between 000000 and 999999");
+                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong " + what + " specified, expected between 000000 and 999999");
+            }
+        }
+
+        return retval;
     }
 
     private static ConnectionOptions parseConnectionOptions(CommandLine cmd, Options options, Option option) throws IOException
@@ -623,32 +687,10 @@ public class CopyConfig {
         Path                backupFile = null;
 
         if (o == CMDLINE_OPT_DST_HOST) {
-            int plantCode = Integer.parseInt(Config.D_PLANT_CODE);
+            int plantCode = parsePlantCode(cmd, options, CMDLINE_OPT_DST_PLANT_CODE, "destination plant code");
+            int pin = parsePin(cmd, options, CMDLINE_OPT_DST_TECH_PIN, "destination PIN");
 
-            if (cmd.hasOption(CMDLINE_OPT_DST_PLANT_CODE)) {
-                try {
-                    plantCode = cmd.getParsedOptionValue(CMDLINE_OPT_DST_PLANT_CODE);
-                } catch (ParseException e) {
-                    logger.error("Error parsing --" + CMDLINE_OPT_DST_PLANT_CODE.getLongOpt() + " parameter", e);
-                    printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
-                }
-            }
-
-            if (plantCode < 0 || plantCode > 99999999) {
-                logger.error("Wrong destination plant code specified, expected between 00000000 and 99999999");
-                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong destination plant code specified, expected between 00000000 and 99999999");
-            }
-
-            int pin = -1;
-
-            if (cmd.hasOption(CMDLINE_OPT_DST_TECH_PIN)) {
-                try {
-                    pin = cmd.getParsedOptionValue(CMDLINE_OPT_DST_TECH_PIN);
-                } catch (ParseException e) {
-                    logger.error("Error parsing --" + CMDLINE_OPT_DST_TECH_PIN.getLongOpt() + " parameter", e);
-                    printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
-                }
-            } else {
+            if (pin == -1) {
                 try {
                     pin = Integer.parseInt(System.getenv(ENV_DST_PIN_NAME));
                 } catch (Exception e) {

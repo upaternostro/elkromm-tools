@@ -89,7 +89,7 @@ Exactly one source is required, and at least one output (a file, or a destinatio
 | `-?`, `--help` | Print the usage and exit |
 | `-f`, `--file <file>` | Source: a Hi-Connect export file; use `-` to read from standard input |
 | `-h`, `--host <host>` | Source: IP address or host name of a live panel |
-| `-c`, `--plant-code <code>` | Plant code (default `55555555`) |
+| `-c`, `--plant-code <code>` | Plant code of the source panel (default `55555555`), or the whole code of an export, which holds only its first four digits; see [Plant code and PIN](#plant-code-and-pin) |
 | `-p`, `--port <port>` | TCP port of the source panel (default `8030`); only with `--host` |
 | `-t`, `--tech-pin <pin>` | Technician user PIN of the source panel; only with `--host` |
 | `-o`, `--connection-options <options>` | Connection options of the source panel, see [Connection options](#connection-options); only with `--host` |
@@ -99,8 +99,8 @@ Exactly one source is required, and at least one output (a file, or a destinatio
 | `-S`, `--to-string <file>` | Output: plain-text dump of the configuration objects; use `-` for standard output |
 | `-H`, `--dst-host <host>` | Output: IP address or host name of the destination panel, to write to |
 | `-P`, `--dst-port <port>` | TCP port of the destination panel (default `8030`); only with `--dst-host` |
-| `-C`, `--dst-plant-code <code>` | Plant code of the destination panel (default `55555555`); only with `--dst-host` |
-| `-T`, `--dst-tech-pin <pin>` | Technician user PIN of the destination panel; only with `--dst-host` |
+| `-C`, `--dst-plant-code <code>` | Plant code of the destination: it replaces the one of the source in every output, and logs in to the destination panel (default for the panel `55555555`); see [Plant code and PIN](#plant-code-and-pin) |
+| `-T`, `--dst-tech-pin <pin>` | Technician user PIN of the destination: it is written to the emulator properties, and logs in to the destination panel; see [Plant code and PIN](#plant-code-and-pin) |
 | `-O`, `--dst-connection-options <options>` | Connection options of the destination panel, see [Connection options](#connection-options); only with `--dst-host` |
 | `--overwrite-without-asking` | Do not ask for confirmation before overwriting the destination panel; only with `--dst-host` |
 | `--backup-dir <dir>` | Directory where the backup of the destination panel is saved; only with `--dst-host` |
@@ -111,12 +111,35 @@ Exactly one source is required, and at least one output (a file, or a destinatio
 export (reading JSON is not implemented yet). Standard output can be used by one output at
 most.
 
-The plant code is a number between `00000000` and `99999999`. When reading from or writing to a
-panel and the technician PIN is missing, the PIN is read from the environment variable
-`ELKROMM_PIN` (`ELKROMM_DST_PIN` for the destination panel) and, failing that, asked on the
-console; if there is no console either, the default PIN of the emulator is used. Passing a PIN on
-the command line leaves it in the shell history and in the process list, so the variable or the
-prompt are preferable.
+### Plant code and PIN
+
+The plant code is a number between `00000000` and `99999999`, and the technician user PIN one
+between `000000` and `999999`. When logging in to a panel and the PIN is missing, it is read from
+the environment variable `ELKROMM_PIN` (`ELKROMM_DST_PIN` for the destination panel) and, failing
+that, asked on the console; if there is no console either, the default PIN of the emulator is
+used. Passing a PIN on the command line leaves it in the shell history and in the process list, so
+the variable or the prompt are preferable.
+
+The plant code that ends up in the JSON and in the emulator properties, and in the first four
+digits of an export, is decided like this:
+
+1. From a panel it is the code used to log in (`-c`, or its default `55555555`). From an export it
+   is the one in the file, but the file holds only the first four digits, and the other four are
+   zeroed: `-c` gives the whole code. When it is not given and the output is JSON or properties,
+   the tool warns that the code is only partially known.
+2. `-C` replaces whatever the previous step found, in every output (an export keeps only the
+   first four digits of it, as always). It works with any destination, not only with a panel:
+   it is a way to change the plant code on the fly.
+
+The technician user PIN is not part of the configuration of a panel: it is never read from the
+panel nor from an export, and the PIN used to log in to the source is never saved. The only
+place it can end up in is the emulator properties (`technical.code`), and only if it is given with
+`-T`; if it is the default `000000` of the emulator, nothing is written. It is never written to
+the JSON.
+
+With a destination panel, `-C` and `-T` are also what the tool logs in with, and the first four
+digits of the plant code go in the packets it sends. The configuration written to the panel does
+not contain the plant code or the PIN.
 
 ### Connection options
 
@@ -215,8 +238,8 @@ it. The tool logs "Dry run, no data written to the panel" and exits with status 
 the backup went well, and with status 2 if they did not. A successful dry run says that the panel
 would not be refused, not that the writing will go well. Outputs to files are written as usual.
 
-The configuration written is the one of the source, plant code and PIN of the destination
-excepted: the plant code given with `-C` is only used to log in.
+The configuration written is the one of the source, plant code and PIN excepted: with a panel
+as destination `-C` and `-T` are only used to log in.
 
 ### Output formats
 
@@ -227,7 +250,8 @@ excepted: the plant code given with `-C` is only used to log in.
   with their inputs and outputs, keypads, readers, time programmer, areas and partitions, phone
   parameters and numbers, C200B parameters, SMS, PSTN/GSM, users, keys, parameters enablings).
 - **Properties**: the whole configuration, in the format read by the elkromm emulator. Values
-  equal to the emulator defaults are left out, and so are unused inputs and outputs. It cannot
+  equal to the emulator defaults are left out, and so are unused inputs and outputs. The plant
+  code and, if given with `-T`, the technician user PIN are included. At the moment, it cannot
   be read back by this tool.
 - **To string**: the output of the `toString()` method of every part of the configuration. It
   is meant for debugging and has no fixed layout.
