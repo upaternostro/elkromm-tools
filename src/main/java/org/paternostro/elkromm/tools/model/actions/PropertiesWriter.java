@@ -188,16 +188,20 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
         pw.println("# ELKRON MP-508 EMULATOR - Configuration file");
         pw.println();
 
-        if (model.plantCode != -1 && !Config.D_PLANT_CODE.equals(Integer.toString(model.plantCode)))    printProperty(Config.K_PLANT_CODE, String.format("%08d", model.plantCode));
+        // if (model.plantCode != -1 && !Config.D_PLANT_CODE.equals(Integer.toString(model.plantCode)))    printProperty(Config.K_PLANT_CODE, String.format("%08d", model.plantCode));
+        if (model.plantCode != -1) property(Config.K_PLANT_CODE, Config.D_PLANT_CODE, String.format("%08d", model.plantCode));
+
+        // if (!Config.D_TECHNICAL_CODE.equals(String.format("%06d", model.technicalPin)))    printProperty(Config.K_TECHNICAL_CODE, String.format("%06d", model.technicalPin));
+        property(Config.K_TECHNICAL_CODE, Config.D_TECHNICAL_CODE, String.format("%06d", model.technicalPin));
 
         pw.println("# Peripheral units");
-        printProperty(Config.K_KEYPADS,     Integer.toString(model.peripheralUnits.getKeypadNum()));
-        printProperty(Config.K_READERS,     Integer.toString(model.peripheralUnits.getReaderNum()));
-        printProperty(Config.K_EXPANSIONS,  Integer.toString(model.peripheralUnits.getExpansionNum()));
+        property(Config.K_KEYPADS,     Config.D_KEYPADS,    Integer.toString(model.peripheralUnits.getKeypadNum()));
+        property(Config.K_READERS,     Config.D_READERS,    Integer.toString(model.peripheralUnits.getReaderNum()));
+        property(Config.K_EXPANSIONS,  Config.D_EXPANSIONS, Integer.toString(model.peripheralUnits.getExpansionNum()));
         pw.println();
         
         pw.println("# Areas");
-        printProperty(Config.K_AREAS,       Integer.toString(model.areasAndPartitions.getAreaNum() & 0xFF));
+        property(Config.K_AREAS,       Config.D_AREAS,  Integer.toString(model.areasAndPartitions.getAreaNum() & 0xFF));
         pw.println();
 
         for (int i = 0; i < model.areasAndPartitions.getAreaNum(); i++) {
@@ -209,7 +213,7 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
         }
 
         pw.println("# Partitions");
-        printProperty(Config.K_PARTITIONS,  Integer.toString(model.areasAndPartitions.getPartitionNum() & 0xFF));
+        property(Config.K_PARTITIONS,  Config.D_PARTITIONS, Integer.toString(model.areasAndPartitions.getPartitionNum() & 0xFF));
         pw.println();
 
         for (int i = 1; i <= model.areasAndPartitions.getPartitionNum(); i++) {
