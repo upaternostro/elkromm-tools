@@ -3,9 +3,9 @@ package org.paternostro.elkromm.tools;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.fail;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.PipedInputStream;
-import java.io.PipedOutputStream;
 import java.util.Properties;
 
 import org.junit.After;
@@ -88,20 +88,20 @@ public class PropertiesWriterTest
             model.plantCode = PLANT_CODE;
             model.technicalPin = TECH_PIN;
 
-            try (PipedOutputStream  output = new PipedOutputStream();
-                 PipedInputStream   input = new PipedInputStream(output)) {
+            try (ByteArrayOutputStream  output = new ByteArrayOutputStream()) {
                 PropertiesWriter    writer = new PropertiesWriter(output);
 
                 writer.write(model);
-                output.close();
 
                 Properties          p = new Properties();
 
-                p.load(input);
+                try (ByteArrayInputStream input = new ByteArrayInputStream(output.toByteArray())) {
+                    p.load(input);
 
-                assertEquals(2, p.size());
-                assertEquals(Integer.toString(PLANT_CODE), p.getProperty(Config.K_PLANT_CODE));
-                assertEquals(Integer.toString(TECH_PIN), p.getProperty(Config.K_TECHNICAL_CODE));
+                    assertEquals(2, p.size());
+                    assertEquals(Integer.toString(PLANT_CODE), p.getProperty(Config.K_PLANT_CODE));
+                    assertEquals(Integer.toString(TECH_PIN), p.getProperty(Config.K_TECHNICAL_CODE));
+                }
             }
         } catch (ElkrommException e) {
             logger.error("Error accessing facade", e);
