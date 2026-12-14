@@ -1,7 +1,6 @@
 package org.paternostro.elkromm.tools;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -14,7 +13,6 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
-import org.paternostro.elkromm.ElkrommException;
 import org.paternostro.elkromm.ElkrommFacade;
 import org.paternostro.elkromm.ElkrommFactory;
 import org.paternostro.elkromm.emulator.ClientConnection;
@@ -77,7 +75,7 @@ public class PropertiesWriterTest
     }
 
     @Test
-    public void testPropertiesWriterDefaults() throws IOException
+    public void testPropertiesWriterDefaults() throws Exception
     {
         try (ElkrommFacade facade = ElkrommFactory.getFactory().getElkrommFacade(startServer(), PLANT_CODE)) {
             facade.setDelay(0);
@@ -106,12 +104,6 @@ public class PropertiesWriterTest
                     assertEquals(Integer.toString(TECH_PIN), p.getProperty(Config.K_TECHNICAL_CODE));
                 }
             }
-        } catch (ElkrommException e) {
-            logger.error("Error accessing facade", e);
-            fail();
-        } catch (IOException e) {
-            logger.error("IO error", e);
-            fail();
         }
     }
 
