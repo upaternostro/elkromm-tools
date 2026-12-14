@@ -6,6 +6,8 @@ import static org.junit.Assert.fail;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Properties;
 
 import org.junit.After;
@@ -99,6 +101,7 @@ public class PropertiesWriterTest
                     p.load(input);
 
                     assertEquals(2, p.size());
+                    assertEquals(new HashSet<>(Arrays.asList(Config.K_PLANT_CODE, Config.K_TECHNICAL_CODE)), p.stringPropertyNames());
                     assertEquals(Integer.toString(PLANT_CODE), p.getProperty(Config.K_PLANT_CODE));
                     assertEquals(Integer.toString(TECH_PIN), p.getProperty(Config.K_TECHNICAL_CODE));
                 }
