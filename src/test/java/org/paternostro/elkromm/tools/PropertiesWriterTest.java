@@ -4,29 +4,18 @@ import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.TreeSet;
 
-import org.junit.After;
-import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExpectedException;
 import org.paternostro.elkromm.ElkrommException;
-import org.paternostro.elkromm.ElkrommFacade;
-import org.paternostro.elkromm.ElkrommFactory;
-import org.paternostro.elkromm.emulator.ClientConnection;
 import org.paternostro.elkromm.emulator.Config;
-import org.paternostro.elkromm.emulator.InjectableConfig;
 import org.paternostro.elkromm.tools.model.Model;
-import org.paternostro.elkromm.tools.model.actions.PanelReader;
 import org.paternostro.elkromm.tools.model.actions.PropertiesWriter;
-import org.paternostro.mock.ipc.Channel;
-import org.paternostro.mock.ipc.Endpoint;
-import org.paternostro.mock.ipc.EndpointFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,57 +26,26 @@ public class PropertiesWriterTest
     public static final int PLANT_CODE  = 12345678;
     public static final int TECH_PIN    = 987654;
 
-    private InjectableConfig  config;
-
-    @Before
-    public void initTest()
-    {
-        Config  tempConfig = Config.getInstance();
-
-        if (!(tempConfig instanceof InjectableConfig)) throw new IllegalStateException("Config is not injectable (class: " + tempConfig.getClass().getName() + "), check " + Config.PROPERTIES_FILE_NAME);
-
-        config = (InjectableConfig)tempConfig;
-        config.snapshot();
-    }
-
-    private Endpoint startServer() throws IOException
-    {
-        Channel             c2s = new Channel();
-        Channel             s2c = new Channel();
-        ClientConnection    server = new ClientConnection(EndpointFactory.getFactory().getPipeEndpoint(s2c, c2s), new org.paternostro.elkromm.emulator.Model());
-
-        server.start();
-
-        return EndpointFactory.getFactory().getPipeEndpoint(c2s, s2c);
-    }
+    @Rule
+    public EmulatorSupport.ConfigRule   configRule = new EmulatorSupport.ConfigRule();
 
     private Properties getEmulatorProperties(Properties properties, int plantCode, int clientPlantCode, int clientPIN) throws Exception
     {
-        config.setProperties(properties);
+        configRule.setProperties(properties);
 
-        try (ElkrommFacade facade = ElkrommFactory.getFactory().getElkrommFacade(startServer(), plantCode)) {
-            facade.setDelay(0);
-            facade.connect();
-            facade.login(clientPlantCode, clientPIN);
+        Model   model = EmulatorSupport.readModel(plantCode, clientPlantCode, clientPIN);
 
-            PanelReader reader = new PanelReader(facade);
-            Model       model = reader.read();
+        try (ByteArrayOutputStream  output = new ByteArrayOutputStream()) {
+            PropertiesWriter    writer = new PropertiesWriter(output);
 
-            model.plantCode = clientPlantCode;
-            model.technicalPin = clientPIN;
+            writer.write(model);
 
-            try (ByteArrayOutputStream  output = new ByteArrayOutputStream()) {
-                PropertiesWriter    writer = new PropertiesWriter(output);
+            try (ByteArrayInputStream input = new ByteArrayInputStream(output.toByteArray())) {
+                Properties  p = new Properties();
 
-                writer.write(model);
+                p.load(input);
 
-                try (ByteArrayInputStream input = new ByteArrayInputStream(output.toByteArray())) {
-                    Properties  p = new Properties();
-
-                    p.load(input);
-
-                    return p;
-                }
+                return p;
             }
         }
     }
@@ -158,11 +116,5 @@ public class PropertiesWriterTest
         properties.setProperty(Config.K_TECHNICAL_CODE, "000123");
 
         assertPropertiesEqual(properties, getEmulatorProperties(properties, 1234, 1234, 123));
-    }
-
-    @After 
-    public void deInitTest()
-    {
-        config.restore();
     }
 }

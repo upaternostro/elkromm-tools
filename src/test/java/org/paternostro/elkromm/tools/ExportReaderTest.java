@@ -8,23 +8,14 @@ import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
 
 import org.junit.Test;
 import org.paternostro.elkromm.ElkrommException;
-import org.paternostro.elkromm.ElkrommFacade;
-import org.paternostro.elkromm.ElkrommFactory;
-import org.paternostro.elkromm.emulator.ClientConnection;
-import org.paternostro.elkromm.emulator.Config;
 import org.paternostro.elkromm.tools.model.Model;
 import org.paternostro.elkromm.tools.model.actions.ExportReader;
 import org.paternostro.elkromm.tools.model.actions.ExportWriter;
-import org.paternostro.elkromm.tools.model.actions.PanelReader;
-import org.paternostro.mock.ipc.Channel;
-import org.paternostro.mock.ipc.Endpoint;
-import org.paternostro.mock.ipc.EndpointFactory;
 
 /**
  * Tests of {@link ExportReader}.
@@ -73,34 +64,6 @@ public class ExportReaderTest
         }
     }
 
-    private Endpoint startServer() throws IOException
-    {
-        Channel c2s = new Channel();
-        Channel s2c = new Channel();
-
-        ClientConnection server = new ClientConnection(EndpointFactory.getFactory().getPipeEndpoint(s2c, c2s), new org.paternostro.elkromm.emulator.Model());
-        server.start();
-
-        return EndpointFactory.getFactory().getPipeEndpoint(c2s, s2c);
-    }
-
-    private Model readEmulatorModel() throws Exception
-    {
-        int plantCode = Integer.parseInt(Config.D_PLANT_CODE);
-
-        try (ElkrommFacade facade = ElkrommFactory.getFactory().getElkrommFacade(startServer(), plantCode)) {
-            facade.setDelay(0);
-            facade.connect();
-            facade.login(plantCode, Integer.parseInt(Config.D_TECHNICAL_CODE));
-
-            Model   model = new PanelReader(facade).read();
-
-            model.plantCode = plantCode;
-
-            return model;
-        }
-    }
-
     private static byte[] export(Model model) throws Exception
     {
         try (ByteArrayOutputStream output = new ByteArrayOutputStream()) {
@@ -118,7 +81,7 @@ public class ExportReaderTest
     @Test
     public void testReadFromSlowStream() throws Exception
     {
-        byte[]  original = export(readEmulatorModel());
+        byte[]  original = export(EmulatorSupport.readModel());
         Model   model = read(new TrickleInputStream(original));
 
         assertNotNull(model);
@@ -129,7 +92,7 @@ public class ExportReaderTest
     @Test
     public void testReadFromMemoryAndFromSlowStreamAgree() throws Exception
     {
-        byte[]  original = export(readEmulatorModel());
+        byte[]  original = export(EmulatorSupport.readModel());
 
         assertArrayEquals(export(read(new ByteArrayInputStream(original))), export(read(new TrickleInputStream(original))));
     }
@@ -137,7 +100,7 @@ public class ExportReaderTest
     @Test
     public void testTruncatedPacket() throws Exception
     {
-        byte[]  original = export(readEmulatorModel());
+        byte[]  original = export(EmulatorSupport.readModel());
 
         try {
             read(new ByteArrayInputStream(Arrays.copyOf(original, original.length - 5)));
@@ -150,7 +113,7 @@ public class ExportReaderTest
     @Test
     public void testTruncatedSignature() throws Exception
     {
-        byte[]  original = export(readEmulatorModel());
+        byte[]  original = export(EmulatorSupport.readModel());
 
         try {
             read(new TrickleInputStream(Arrays.copyOf(original, 4)));
@@ -163,7 +126,7 @@ public class ExportReaderTest
     @Test
     public void testPlantCodeIsFirstFourDigits() throws Exception
     {
-        Model   model = readEmulatorModel();
+        Model   model = EmulatorSupport.readModel();
 
         model.plantCode = 12345678;
         assertEquals(12340000, read(new ByteArrayInputStream(export(model))).plantCode);
