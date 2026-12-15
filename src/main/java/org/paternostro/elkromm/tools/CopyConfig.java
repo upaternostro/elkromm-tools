@@ -678,7 +678,7 @@ public class CopyConfig {
         return new Source(reader, facade, is);
     }
 
-    private static Destination openDestination(CommandLine cmd, Options options, Option o, Model model, ConnectionOptions connectionOptions) throws FileNotFoundException, IOException, ElkrommException
+    private static Destination openDestination(CommandLine cmd, Options options, Option o, Model model, ConnectionOptions connectionOptions) throws FileNotFoundException, IOException, ElkrommException, ParseException
     {
         ModelActionFactory  maf = ModelActionFactory.getFactory();
         ModelWriter         writer = null;
@@ -773,9 +773,9 @@ public class CopyConfig {
                 Model           backup = reader.read();
 
                 backupFile = (cmd.hasOption(CMDLINE_OPT_DST_BACKUP_DIR) ?
-                                Paths.get(cmd.getOptionValue(CMDLINE_OPT_DST_BACKUP_DIR)) :
+                                (Path)cmd.getParsedOptionValue(CMDLINE_OPT_DST_BACKUP_DIR) :
                                 Paths.get(System.getProperty("user.home"), ".elkromm", "backups")
-                            ).resolve(
+                            ).toAbsolutePath().resolve(
                                 String.format(
                                     "%s-before-restore-%s.cfg",
                                     cmd.getOptionValue(CMDLINE_OPT_DST_HOST).replaceAll("[^A-Za-z0-9._-]", "_"),
