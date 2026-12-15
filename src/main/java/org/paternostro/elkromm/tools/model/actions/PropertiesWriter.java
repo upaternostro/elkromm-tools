@@ -188,10 +188,8 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
         pw.println("# ELKRON MP-508 EMULATOR - Configuration file");
         pw.println();
 
-        // if (model.plantCode != -1 && !Config.D_PLANT_CODE.equals(Integer.toString(model.plantCode)))    printProperty(Config.K_PLANT_CODE, String.format("%08d", model.plantCode));
         if (model.plantCode != -1) property(Config.K_PLANT_CODE, Config.D_PLANT_CODE, String.format("%08d", model.plantCode));
 
-        // if (!Config.D_TECHNICAL_CODE.equals(String.format("%06d", model.technicalPin)))    printProperty(Config.K_TECHNICAL_CODE, String.format("%06d", model.technicalPin));
         property(Config.K_TECHNICAL_CODE, Config.D_TECHNICAL_CODE, String.format("%06d", model.technicalPin));
 
         pw.println("# Peripheral units");
