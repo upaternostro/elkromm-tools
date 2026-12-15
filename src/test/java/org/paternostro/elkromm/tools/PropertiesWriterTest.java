@@ -12,7 +12,9 @@ import java.util.TreeSet;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.ExpectedException;
 import org.paternostro.elkromm.ElkrommException;
 import org.paternostro.elkromm.ElkrommFacade;
 import org.paternostro.elkromm.ElkrommFactory;
@@ -130,9 +132,15 @@ public class PropertiesWriterTest
         assertPropertiesEqual(properties, getEmulatorProperties(properties, Integer.parseInt(Config.D_PLANT_CODE), Integer.parseInt(Config.D_PLANT_CODE), Integer.parseInt(Config.D_TECHNICAL_CODE)));
     }
 
-    @Test(expected = ElkrommException.class) // org.paternostro.elkromm.ElkrommException: No ACK received
+    @Rule
+    public ExpectedException exceptionRule = ExpectedException.none();
+
+    @Test
     public void testWrongLogin() throws Exception
     {
+        exceptionRule.expect(ElkrommException.class);
+        exceptionRule.expectMessage("No ACK received");
+
         Properties  properties = new Properties();
 
         properties.setProperty(Config.K_PLANT_CODE, Integer.toString(PLANT_CODE));
