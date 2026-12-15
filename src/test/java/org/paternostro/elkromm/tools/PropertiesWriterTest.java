@@ -1,6 +1,8 @@
 package org.paternostro.elkromm.tools;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -11,8 +13,8 @@ import java.util.Properties;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.BeforeClass;
 import org.junit.Test;
+import org.paternostro.elkromm.ElkrommException;
 import org.paternostro.elkromm.ElkrommFacade;
 import org.paternostro.elkromm.ElkrommFactory;
 import org.paternostro.elkromm.emulator.ClientConnection;
@@ -34,27 +36,17 @@ public class PropertiesWriterTest
     public static final int PLANT_CODE = 12345678;
     public static final int TECH_PIN = 987654;
 
-    private static InjectableConfig  config;
+    private InjectableConfig  config;
 
-    private static InjectableConfig allocateConfig()
+    @Before
+    public void initTest()
     {
-        Config  config = Config.getInstance();
+        Config  tempConfig = Config.getInstance();
 
-        if (!(config instanceof InjectableConfig)) throw new IllegalStateException("Config is not injectable (class: " + config.getClass().getName() + "), check " + Config.PROPERTIES_FILE_NAME);
+        if (!(tempConfig instanceof InjectableConfig)) throw new IllegalStateException("Config is not injectable (class: " + tempConfig.getClass().getName() + "), check " + Config.PROPERTIES_FILE_NAME);
 
-        return (InjectableConfig)config;      
-    }
-
-    @BeforeClass
-    public static void initClass()
-    {
-        Properties  properties = new Properties();
-
-        properties.setProperty(Config.K_PLANT_CODE, Integer.toString(PLANT_CODE));
-        properties.setProperty(Config.K_TECHNICAL_CODE, Integer.toString(TECH_PIN));
-
-        config = allocateConfig();
-        config.setProperties(properties);
+        config = (InjectableConfig)tempConfig;
+        config.snapshot();
     }
 
     private Endpoint startServer() throws IOException
@@ -68,43 +60,91 @@ public class PropertiesWriterTest
         return EndpointFactory.getFactory().getPipeEndpoint(c2s, s2c);
     }
 
-    @Before
-    public void initTest()
+    private Properties getEmulatorProperties(Properties properties, int plantCode, int clientPlantCode, int clientPIN) throws Exception
     {
-        config.snapshot();
-    }
+        config.setProperties(properties);
 
-    @Test
-    public void testPropertiesWriterDefaults() throws Exception
-    {
-        try (ElkrommFacade facade = ElkrommFactory.getFactory().getElkrommFacade(startServer(), PLANT_CODE)) {
+        try (ElkrommFacade facade = ElkrommFactory.getFactory().getElkrommFacade(startServer(), plantCode)) {
             facade.setDelay(0);
             facade.connect();
-            facade.login(PLANT_CODE, TECH_PIN);
+            facade.login(clientPlantCode, clientPIN);
 
-            PanelReader         reader = new PanelReader(facade);
-            Model               model = reader.read();
+            PanelReader reader = new PanelReader(facade);
+            Model       model = reader.read();
 
-            model.plantCode = PLANT_CODE;
-            model.technicalPin = TECH_PIN;
+            model.plantCode = clientPlantCode;
+            model.technicalPin = clientPIN;
 
             try (ByteArrayOutputStream  output = new ByteArrayOutputStream()) {
                 PropertiesWriter    writer = new PropertiesWriter(output);
 
                 writer.write(model);
 
-                Properties          p = new Properties();
-
                 try (ByteArrayInputStream input = new ByteArrayInputStream(output.toByteArray())) {
+                    Properties  p = new Properties();
+
                     p.load(input);
 
-                    assertEquals(2, p.size());
-                    assertEquals(new HashSet<>(Arrays.asList(Config.K_PLANT_CODE, Config.K_TECHNICAL_CODE)), p.stringPropertyNames());
-                    assertEquals(Integer.toString(PLANT_CODE), p.getProperty(Config.K_PLANT_CODE));
-                    assertEquals(Integer.toString(TECH_PIN), p.getProperty(Config.K_TECHNICAL_CODE));
+                    return p;
                 }
             }
         }
+    }
+
+    @Test
+    public void testPropertiesWriterMostDefaults() throws Exception
+    {
+        Properties  properties = new Properties();
+
+        properties.setProperty(Config.K_PLANT_CODE, Integer.toString(PLANT_CODE));
+        properties.setProperty(Config.K_TECHNICAL_CODE, Integer.toString(TECH_PIN));
+
+        Properties  p = getEmulatorProperties(properties, PLANT_CODE, PLANT_CODE, TECH_PIN);
+
+        assertNotNull(p);
+        assertEquals(2, p.size());
+        assertEquals(new HashSet<>(Arrays.asList(Config.K_PLANT_CODE, Config.K_TECHNICAL_CODE)), p.stringPropertyNames());
+        assertEquals(Integer.toString(PLANT_CODE), p.getProperty(Config.K_PLANT_CODE));
+        assertEquals(Integer.toString(TECH_PIN), p.getProperty(Config.K_TECHNICAL_CODE));
+    }
+
+    @Test
+    public void testPropertiesWriterAllDefaults() throws Exception
+    {
+        Properties  properties = new Properties();
+        Properties  p = getEmulatorProperties(properties, Integer.parseInt(Config.D_PLANT_CODE), Integer.parseInt(Config.D_PLANT_CODE), Integer.parseInt(Config.D_TECHNICAL_CODE));
+
+        assertNotNull(p);
+        assertEquals(0, p.size());
+        assertTrue(p.isEmpty());
+    }
+
+    @Test(expected = ElkrommException.class) // org.paternostro.elkromm.ElkrommException: No ACK received
+    public void testWrongLogin() throws Exception
+    {
+        Properties  properties = new Properties();
+
+        properties.setProperty(Config.K_PLANT_CODE, Integer.toString(PLANT_CODE));
+        properties.setProperty(Config.K_TECHNICAL_CODE, Integer.toString(TECH_PIN));
+
+        getEmulatorProperties(properties, PLANT_CODE, 98765432, 123456);
+    }
+
+    @Test
+    public void testLeadingZeros() throws Exception
+    {
+        Properties  properties = new Properties();
+
+        properties.setProperty(Config.K_PLANT_CODE, "00001234");
+        properties.setProperty(Config.K_TECHNICAL_CODE, "000123");
+
+        Properties  p = getEmulatorProperties(properties, 1234, 1234, 123);
+
+        assertNotNull(p);
+        assertEquals(2, p.size());
+        assertEquals(new HashSet<>(Arrays.asList(Config.K_PLANT_CODE, Config.K_TECHNICAL_CODE)), p.stringPropertyNames());
+        assertEquals("00001234", p.getProperty(Config.K_PLANT_CODE));
+        assertEquals("000123", p.getProperty(Config.K_TECHNICAL_CODE));
     }
 
     @After 
