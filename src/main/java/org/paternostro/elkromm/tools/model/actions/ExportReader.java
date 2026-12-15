@@ -2,6 +2,7 @@ package org.paternostro.elkromm.tools.model.actions;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.PushbackInputStream;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.SortedSet;
@@ -49,15 +50,16 @@ public class ExportReader extends AbstractStreamReader implements ModelReader
      * {@inheritDoc}
      *
      * @throws ElkrommException if the file is too short to contain the signature, the signature
-     *         is wrong, or its packets cannot be decoded
+     *         is wrong, its packets cannot be decoded, or it ends in the middle of a packet
      */
     @Override
     public Model read() throws ElkrommException, IOException
     {
-        Model   retval = null;
-        byte[]  magic = new byte[8];
+        Model               retval = null;
+        byte[]              magic = new byte[8];
+        PushbackInputStream in = new PushbackInputStream(is, 1);
 
-        if (is.read(magic) == 8) {
+        if (readFully(in, magic) == magic.length) {
             if (CopyConfig.MAGIC.equals(new String(magic))) {
                 Map<ElkronCommand, SortedSet<ElkrommPacket>>    cmdPayloads = new HashMap<>();
                 ElkrommPacket                                   packet = null;
@@ -66,8 +68,15 @@ public class ExportReader extends AbstractStreamReader implements ModelReader
 
                 retval = new Model();
 
-                while (is.available() > 0) {
-                    packet = ElkrommPacket.deserialize(is);
+                // the end of the file is found by reading, not with available(), which is not reliable
+                // on a pipe or on the standard input
+                while (hasMore(in)) {
+                    packet = ElkrommPacket.deserialize(in);
+
+                    if (packet == null) {
+                        logger.error("The file ends in the middle of a packet");
+                        throw new ElkrommException("The file ends in the middle of a packet");
+                    }
 
                     logger.debug(packet.toString());
 
@@ -141,5 +150,39 @@ public class ExportReader extends AbstractStreamReader implements ModelReader
         }
 
         return retval;
+    }
+
+    /**
+     * Reads until the buffer is full or the stream ends: a single {@code read()} on a pipe can return
+     * less than asked even when more data is coming.
+     *
+     * @return the number of bytes read, less than the buffer length only at the end of the stream
+     */
+    private static int readFully(InputStream in, byte[] buffer) throws IOException
+    {
+        int total = 0;
+        int count;
+
+        while (total < buffer.length && (count = in.read(buffer, total, buffer.length - total)) >= 0) {
+            total += count;
+        }
+
+        return total;
+    }
+
+    /**
+     * Tells if the stream has at least one more byte, waiting for it if needed.
+     */
+    private static boolean hasMore(PushbackInputStream in) throws IOException
+    {
+        int next = in.read();
+
+        if (next < 0) {
+            return false;
+        }
+
+        in.unread(next);
+
+        return true;
     }
 }
