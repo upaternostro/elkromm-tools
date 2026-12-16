@@ -94,6 +94,11 @@ import org.slf4j.LoggerFactory;
  * panel is checked and its backup is saved, but nothing is written to it and no confirmation
  * (nor console) is needed; the outputs to files are written as usual.
  * <p>
+ * {@code -L} sets the amount of data in the outputs: {@value #LEVEL_NO_CREDENTIALS} leaves out the
+ * users and the keys, so that they are not in the files and a destination panel keeps its own,
+ * {@value #LEVEL_CREDENTIALS} (the default) copies everything. The backup of a destination panel
+ * is always complete.
+ * <p>
  * With {@code -d} the packets exchanged with the panels are logged; {@code -d all} logs
  * everything at debug level.
  * <p>
@@ -136,6 +141,51 @@ public class CopyConfig {
      * Exit status when the source cannot be read or an output cannot be written.
      */
     public static final int     EXIT_STATUS_IO_ERROR = 2;
+
+    /** Credential level */
+    public enum Level {
+        /** Level of the data without credentials: the users and the keys are left out. */
+        NO_CREDENTIALS(0),
+        /** Level of the complete data: also the users and the keys, which is the default. */
+        CREDENTIALS(1) //,
+        /* Reserved */
+        /* ENABLING(2) */;
+
+        private int value;
+
+        Level(int value) {
+            this.value = value;
+        }
+
+        /**
+         * Returns the raw value of this level.
+         *
+         * @return the raw value
+         */
+        public int getValue()
+        {
+            return value;
+        }
+
+        /**
+         * Looks up the {@code Level} matching a raw value.
+         *
+         * @param value the raw value to look up
+         * @return the matching level, or {@code null} if none matches
+         */
+        public static Level valueOf(int value) {
+            Level  retval = null;
+
+            for (Level pivot : Level.values()) {
+                if (pivot.getValue() == value) {
+                    retval = pivot;
+                    break;
+                }
+            }
+
+            return retval;
+        }
+    }
 
     // Command line options
     private static final String EXPORT_LONGOPT = "export";
@@ -233,6 +283,13 @@ public class CopyConfig {
                             .longOpt("dst-connection-options")
                             .hasArg()
                             .desc("destination panel " + ConnectionOptions.DESCRIPTION)
+                            .get();
+    private static final Option CMDLINE_OPT_LEVEL = Option.builder("L")
+                            .longOpt("level")
+                            .hasArg()
+                            .desc("amount of data copied to the outputs: " + Level.NO_CREDENTIALS.getValue() + " = no credentials (users and keys are left out), "
+                                    + Level.CREDENTIALS.getValue() + " = everything (default); the backup of a destination panel is always complete")
+                            .type(Integer.class)
                             .get();
     private static final Option CMDLINE_OPT_DEBUG = Option.builder("d")
                             .longOpt("debug")
@@ -359,6 +416,9 @@ public class CopyConfig {
                 .addOption(CMDLINE_OPT_DST_BACKUP_DIR)
                 .addOption(CMDLINE_OPT_DRY_RUN);
 
+        // credential output level
+        options.addOption(CMDLINE_OPT_LEVEL);
+
         // debug (log packet dumps)
         options.addOption(CMDLINE_OPT_DEBUG);
 
@@ -417,6 +477,7 @@ public class CopyConfig {
         int                 plantCode = parsePlantCode(cmd, options, CMDLINE_OPT_PLANT_CODE, "plant code");
         int                 dstPlantCode = parsePlantCode(cmd, options, CMDLINE_OPT_DST_PLANT_CODE, "destination plant code");
         int                 dstPin = parsePin(cmd, options, CMDLINE_OPT_DST_TECH_PIN, "destination PIN");
+        Level               level = parseLevel(cmd, options);
 
         if (!cmd.hasOption(CMDLINE_OPT_DST_HOST)) {
             Option[] illegalOptions = {CMDLINE_OPT_DST_PORT, CMDLINE_OPT_DST_CONNECTION_OPTS, CMDLINE_OPT_DST_OVERWRITE, CMDLINE_OPT_DST_BACKUP_DIR, CMDLINE_OPT_DRY_RUN};
@@ -446,6 +507,8 @@ public class CopyConfig {
         }
 
         if (model != null) {
+            applyLevel(model, level);
+
             if (cmd.hasOption(CMDLINE_OPT_DST_PLANT_CODE)) {
                 model.plantCode = dstPlantCode;
             }
@@ -538,6 +601,47 @@ public class CopyConfig {
         }
 
         return retval;
+    }
+
+    /**
+     * Parses the level option.
+     *
+     * @return the level, or {@link #LEVEL_CREDENTIALS} if the option is not present
+     */
+    private static Level parseLevel(CommandLine cmd, Options options) throws IOException
+    {
+        Level retval = Level.CREDENTIALS;
+
+        if (cmd.hasOption(CMDLINE_OPT_LEVEL)) {
+            try {
+                retval = Level.valueOf(cmd.getParsedOptionValue(CMDLINE_OPT_LEVEL));
+            } catch (ParseException e) {
+                logger.error("Error parsing --" + CMDLINE_OPT_LEVEL.getLongOpt() + " parameter", e);
+                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
+            }
+
+            if (retval == null) {
+                logger.error("Wrong level specified, expected " + Level.NO_CREDENTIALS.getValue() + " (no credentials) or " + Level.CREDENTIALS.getValue() + " (everything)");
+                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong level specified, expected " + Level.NO_CREDENTIALS.getValue() + " (no credentials) or " + Level.CREDENTIALS.getValue() + " (everything)");
+            }
+        }
+
+        return retval;
+    }
+
+    /**
+     * Removes from the model what the level leaves out: at {@link #LEVEL_NO_CREDENTIALS} the users
+     * and the keys, so that no output has them and a destination panel keeps its own.
+     *
+     * @param model the model to change
+     * @param level the level
+     */
+    static void applyLevel(Model model, Level level)
+    {
+        if (level == Level.NO_CREDENTIALS) {
+            model.users = null;
+            model.keys = null;
+        }
     }
 
     private static ConnectionOptions parseConnectionOptions(CommandLine cmd, Options options, Option option) throws IOException
