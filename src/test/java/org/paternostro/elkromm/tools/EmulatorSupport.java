@@ -86,6 +86,46 @@ final class EmulatorSupport
     }
 
     /**
+     * Starts an emulator with the current configuration and returns a facade connected to it and
+     * logged in. The caller must close it.
+     *
+     * @param packetPlantCode the plant code the packets carry
+     * @param loginPlantCode the plant code to log in with
+     * @param pin the technician user PIN to log in with
+     * @return the facade
+     * @throws Exception if the connection or the login fail
+     */
+    static ElkrommFacade openFacade(int packetPlantCode, int loginPlantCode, int pin) throws Exception
+    {
+        ElkrommFacade   facade = ElkrommFactory.getFactory().getElkrommFacade(startServer(), packetPlantCode);
+
+        try {
+            facade.setDelay(0);
+            facade.connect();
+            facade.login(loginPlantCode, pin);
+        } catch (Exception e) {
+            facade.close();
+
+            throw e;
+        }
+
+        return facade;
+    }
+
+    /**
+     * Like {@link #openFacade(int, int, int)}, logging in with the default plant code and PIN.
+     *
+     * @return the facade
+     * @throws Exception if the connection or the login fail
+     */
+    static ElkrommFacade openFacade() throws Exception
+    {
+        int plantCode = Integer.parseInt(Config.D_PLANT_CODE);
+
+        return openFacade(plantCode, plantCode, Integer.parseInt(Config.D_TECHNICAL_CODE));
+    }
+
+    /**
      * Starts an emulator with the current configuration and reads the model from it. The plant code
      * and the PIN of the model are the ones used to log in.
      *
@@ -97,11 +137,7 @@ final class EmulatorSupport
      */
     static Model readModel(int packetPlantCode, int loginPlantCode, int pin) throws Exception
     {
-        try (ElkrommFacade facade = ElkrommFactory.getFactory().getElkrommFacade(startServer(), packetPlantCode)) {
-            facade.setDelay(0);
-            facade.connect();
-            facade.login(loginPlantCode, pin);
-
+        try (ElkrommFacade facade = openFacade(packetPlantCode, loginPlantCode, pin)) {
             Model   model = new PanelReader(facade).read();
 
             model.plantCode = loginPlantCode;

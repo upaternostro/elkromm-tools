@@ -15,8 +15,7 @@ import org.paternostro.elkromm.tools.model.Model;
  * Dumps the {@link Model} using DTOs' {@code toString()} methods. The layout is meant for people
  * and has no fixed format.
  * <p>
- * Expansions, keypads and readers are optional; {@code areasAndPartitions}, {@code keys} and
- * {@code users} must be present in the model.
+ * A part of the model that is {@code null} is left out.
  * <p>
  * Copyright Ugo Paternostro 2026. Licensed under the EUPL-1.2 or later.
  */
@@ -37,25 +36,31 @@ public class ToStringWriter extends AbstractStreamWriter implements ModelWriter
     {
         PrintWriter pw = new PrintWriter(os);
 
-        pw.printf("\n****************************\n");
-        pw.printf("*** AREAS AND PARTITIONS ***\n");
-        pw.printf("****************************\n");
-        pw.printf("Areas number: %d\n", model.areasAndPartitions.getAreaNum());
-        pw.printf("Partitions number: %d\n", model.areasAndPartitions.getPartitionNum());
-        pw.println(model.areasAndPartitions);
+        if (model.areasAndPartitions != null) {
+            pw.printf("\n****************************\n");
+            pw.printf("*** AREAS AND PARTITIONS ***\n");
+            pw.printf("****************************\n");
+            pw.printf("Areas number: %d\n", model.areasAndPartitions.getAreaNum());
+            pw.printf("Partitions number: %d\n", model.areasAndPartitions.getPartitionNum());
+            pw.println(model.areasAndPartitions);
+        }
 
-        pw.printf("\n************************\n");
-        pw.printf("*** C200B PARAMETERS ***\n");
-        pw.printf("************************\n");
-        pw.println(model.c200bParameters);
+        if (model.c200bParameters != null) {
+            pw.printf("\n************************\n");
+            pw.printf("*** C200B PARAMETERS ***\n");
+            pw.printf("************************\n");
+            pw.println(model.c200bParameters);
+        }
 
-        pw.printf("\n************\n");
-        pw.printf("*** KEYS ***\n");
-        pw.printf("************\n");
-        pw.printf("Keys number: %d\n", model.keys.length);
+        if (model.keys != null) {
+            pw.printf("\n************\n");
+            pw.printf("*** KEYS ***\n");
+            pw.printf("************\n");
+            pw.printf("Keys number: %d\n", model.keys.length);
 
-        for (Credential k : model.keys) {
-            pw.println(k);
+            for (Credential k : model.keys) {
+                pw.println(k);
+            }
         }
 
         Expansion[] es = model.expansions;
@@ -71,25 +76,33 @@ public class ToStringWriter extends AbstractStreamWriter implements ModelWriter
             }
         }
 
-        pw.printf("\n****************\n");
-        pw.printf("*** PSTN GSM ***\n");
-        pw.printf("****************\n");
-        pw.println(model.pstnGsm);
+        if (model.pstnGsm != null) {
+            pw.printf("\n****************\n");
+            pw.printf("*** PSTN GSM ***\n");
+            pw.printf("****************\n");
+            pw.println(model.pstnGsm);
+        }
 
-        pw.printf("\n****************************\n");
-        pw.printf("*** PARAMETERS ENABLINGS ***\n");
-        pw.printf("****************************\n");
-        pw.println(model.parametersEnablings);
+        if (model.parametersEnablings != null) {
+            pw.printf("\n****************************\n");
+            pw.printf("*** PARAMETERS ENABLINGS ***\n");
+            pw.printf("****************************\n");
+            pw.println(model.parametersEnablings);
+        }
 
-        pw.printf("\n***********************************\n");
-        pw.printf("*** PHONE NUMBERS SENDING CODES ***\n");
-        pw.printf("***********************************\n");
-        pw.println(model.phoneNumbersSendingCodes);
+        if (model.phoneNumbersSendingCodes != null) {
+            pw.printf("\n***********************************\n");
+            pw.printf("*** PHONE NUMBERS SENDING CODES ***\n");
+            pw.printf("***********************************\n");
+            pw.println(model.phoneNumbersSendingCodes);
+        }
 
-        pw.printf("\n************************\n");
-        pw.printf("*** PHONE PARAMETERS ***\n");
-        pw.printf("************************\n");
-        pw.println(model.phoneParameters);
+        if (model.phoneParameters != null) {
+            pw.printf("\n************************\n");
+            pw.printf("*** PHONE PARAMETERS ***\n");
+            pw.printf("************************\n");
+            pw.println(model.phoneParameters);
+        }
 
         Reader[] rs = model.readers;
 
@@ -104,25 +117,31 @@ public class ToStringWriter extends AbstractStreamWriter implements ModelWriter
             }
         }
 
-        pw.printf("\n************\n");
-        pw.printf("*** SMSs ***\n");
-        pw.printf("************\n");
-        pw.println(model.sMSs);
+        if (model.sMSs != null) {
+            pw.printf("\n************\n");
+            pw.printf("*** SMSs ***\n");
+            pw.printf("************\n");
+            pw.println(model.sMSs);
+        }
 
-        pw.printf("\n***********************\n");
-        pw.printf("*** TIME PROGRAMMER ***\n");
-        pw.printf("***********************\n");
-        pw.println(model.timeProgrammer);
+        if (model.timeProgrammer != null) {
+            pw.printf("\n***********************\n");
+            pw.printf("*** TIME PROGRAMMER ***\n");
+            pw.printf("***********************\n");
+            pw.println(model.timeProgrammer);
+        }
 
         Credential[]    us = model.users;
 
-        pw.printf("\n*************\n");
-        pw.printf("*** USERS ***\n");
-        pw.printf("*************\n");
-        pw.printf("Users number: %d\n", us.length);
+        if (us != null) {
+            pw.printf("\n*************\n");
+            pw.printf("*** USERS ***\n");
+            pw.printf("*************\n");
+            pw.printf("Users number: %d\n", us.length);
 
-        for (Credential u : us) {
-            pw.println(u);
+            for (Credential u : us) {
+                pw.println(u);
+            }
         }
 
         Keypad[] kps = model.keypads;

@@ -192,12 +192,40 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
 
         property(Config.K_TECHNICAL_CODE, Config.D_TECHNICAL_CODE, String.format("%06d", model.technicalPin));
 
+        writePeripheralUnits(model);
+        writeAreasAndPartitions(model);
+        writeUsers(model);
+        writeKeys(model);
+        writeExpansions(model);
+        writeKeypads(model);
+        writeReaders(model);
+        writeParametersEnablings(model);
+        writeTimeProgrammer(model);
+        writePhoneParameters(model);
+        writePstnGsm(model);
+        writePhoneNumbers(model);
+        writeSMSs(model);
+        writeC200bParameters(model);
+
+        pw.flush();
+        // pw.close();
+    }
+
+    private void writePeripheralUnits(Model model)
+    {
+        if (model.peripheralUnits == null) return;
+
         pw.println("# Peripheral units");
         property(Config.K_KEYPADS,     Config.D_KEYPADS,    Integer.toString(model.peripheralUnits.getKeypadNum()));
         property(Config.K_READERS,     Config.D_READERS,    Integer.toString(model.peripheralUnits.getReaderNum()));
         property(Config.K_EXPANSIONS,  Config.D_EXPANSIONS, Integer.toString(model.peripheralUnits.getExpansionNum()));
         pw.println();
-        
+    }
+
+    private void writeAreasAndPartitions(Model model)
+    {
+        if (model.areasAndPartitions == null) return;
+
         pw.println("# Areas");
         property(Config.K_AREAS,       Config.D_AREAS,  Integer.toString(model.areasAndPartitions.getAreaNum() & 0xFF));
         pw.println();
@@ -224,6 +252,11 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
             property(String.format(Config.K_PARTITION_EXIT_TIME, i),    Config.D_PARTITION_EXIT_TIME,   p.getExitDelay(), 3);
             pw.println();
         }
+    }
+
+    private void writeUsers(Model model)
+    {
+        if (model.users == null) return;
 
         pw.println("# Users");
 
@@ -235,6 +268,11 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
             property(String.format(Config.K_USER_PARTITIONS, i + 1),    Config.D_USER_PARTITIONS[i],    ElkrommUtils.packPartitions(u.getAssociatedPartitions()));
             pw.println();
         }
+    }
+
+    private void writeKeys(Model model)
+    {
+        if (model.keys == null) return;
 
         pw.println("# Keys");
 
@@ -247,6 +285,11 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
             property(String.format(Config.K_KEY_PARTITIONS, i),     Config.D_KEY_PARTITIONS,        ElkrommUtils.packPartitions(k.getAssociatedPartitions()));
             pw.println();
         }
+    }
+
+    private void writeExpansions(Model model)
+    {
+        if (model.expansions == null) return;
 
         pw.println("# Expansions");
 
@@ -275,7 +318,10 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
                 }
             });
         }
+    }
 
+    private void writeKeypads(Model model)
+    {
         if (model.keypads != null) {
             pw.println("# Keypads");
 
@@ -292,7 +338,10 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
                 pw.println();
             }
         }
+    }
 
+    private void writeReaders(Model model)
+    {
         if (model.readers != null) {
             pw.println("# Readers");
 
@@ -309,6 +358,11 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
                 pw.println();
             }
         }
+    }
+
+    private void writeParametersEnablings(Model model)
+    {
+        if (model.parametersEnablings == null) return;
 
         pw.println("# Parameters & enablings");
 
@@ -327,6 +381,11 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
         property(Config.K_PARAMETERS_ENABLINGS_DST_ON,          Config.D_PARAMETERS_ENABLINGS_DST_ON,           model.parametersEnablings.getOn(), 4);
         property(Config.K_PARAMETERS_ENABLINGS_DST_OFF,         Config.D_PARAMETERS_ENABLINGS_DST_OFF,          model.parametersEnablings.getOff(), 4);
         pw.println();
+    }
+
+    private void writeTimeProgrammer(Model model)
+    {
+        if (model.timeProgrammer == null) return;
 
         pw.println("# Time programmer");
 
@@ -347,6 +406,11 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
         }
 
         pw.println();
+    }
+
+    private void writePhoneParameters(Model model)
+    {
+        if (model.phoneParameters == null) return;
 
         pw.println("# Phone parameters");
 
@@ -360,6 +424,11 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
         property(Config.K_PHONE_PARAMETERS_CYCLIC_TEST_CALL_MINUTE,         Config.D_PHONE_PARAMETERS_CYCLIC_TEST_CALL_MINUTE,          model.phoneParameters.getCyclicTestCallMinute());
         property(Config.K_PHONE_PARAMETERS_CYCLIC_TEST_CALL_INTERVAL,       Config.D_PHONE_PARAMETERS_CYCLIC_TEST_CALL_INTERVAL,        model.phoneParameters.getCyclicTestCallInterval(), 7);
         pw.println();
+    }
+
+    private void writePstnGsm(Model model)
+    {
+        if (model.pstnGsm == null) return;
 
         pw.println("# PSTN GSM");
 
@@ -377,6 +446,11 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
         property(Config.K_PSTNGSM_EXPIRATION_MONTH,             Config.D_PSTNGSM_EXPIRATION_MONTH,              model.pstnGsm.getExpirationMonth());
         property(Config.K_PSTNGSM_EXPIRATION_YEAR,              Config.D_PSTNGSM_EXPIRATION_YEAR,               model.pstnGsm.getExpirationYear());
         pw.println();
+    }
+
+    private void writePhoneNumbers(Model model)
+    {
+        if (model.phoneNumbersSendingCodes == null) return;
 
         pw.println("# Phone numbers");
 
@@ -400,6 +474,11 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
             property(String.format(Config.K_PHONE_NUMBERS_ASSIGNED_EVENTS, i),  Config.D_PHONE_NUMBERS_ASSIGNED_EVENTS, sb.toString());
             pw.println();
         }
+    }
+
+    private void writeSMSs(Model model)
+    {
+        if (model.sMSs == null) return;
 
         pw.println("# SMSs");
 
@@ -408,6 +487,11 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
         }
 
         pw.println();
+    }
+
+    private void writeC200bParameters(Model model)
+    {
+        if (model.c200bParameters == null) return;
 
         pw.println("# C200b Parameters");
 
@@ -420,8 +504,5 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
         }
 
         property(Config.K_C200B_INPUT_CODES,                                                                                            Config.D_C200B_INPUT_CODES, ElkrommUtils.bytesToHex(model.c200bParameters.getInputCodes()));
-
-        pw.flush();
-        // pw.close();
     }
 }
