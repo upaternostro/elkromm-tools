@@ -105,7 +105,7 @@ Exactly one source is required, and at least one output (a file, or a destinatio
 | `--overwrite-without-asking` | Do not ask for confirmation before overwriting the destination panel; only with `--dst-host` |
 | `--backup-dir <dir>` | Directory where the backup of the destination panel is saved; only with `--dst-host` |
 | `--dry-run` | Check and back up the destination panel, but do not write to it; only with `--dst-host` |
-| `-L`, `--level <level>` | Amount of data copied to the outputs: `0` leaves out the users and the keys, `1` (the default) copies everything; see [Level](#level) |
+| `-L`, `--level <level>` | Amount of data copied to the outputs. Accepts both a numeric value or symbolic one from the enum: `NO_CREDENTIALS` or `0` leaves out the users and the keys, `CREDENTIALS` or `1` (the default) copies everything; see [Level](#level) |
 | `-d`, `--debug [all]` | Log the hex dump of the packets read and written; with `all`, log everything at debug level |
 
 `-f` and `-h` are mutually exclusive, and every file given with `-f` must be a Hi-Connect
@@ -114,12 +114,12 @@ most.
 
 ### Level
 
-`-L` decides how much of the configuration goes to the outputs:
+`-L` decides how much of the configuration goes to the outputs, accepting both symbolic or numeric levels:
 
-| Level | Content |
-|---|---|
-| `0` | The configuration without credentials: the users and the keys are left out |
-| `1` | Everything that is read from the panel, users and keys included (the default) |
+| Symbolic level | Numeric level | Content |
+|---|---|---|
+| `NO_CREDENTIALS` | `0` | The configuration without credentials: the users and the keys are left out |
+| `CREDENTIALS` | `1` | Everything that is read from the panel, users and keys included (the default) |
 
 At level `0` the users and the keys are not in the export, the JSON, the emulator properties
 and the text dump, and a destination panel keeps its own: the blocks of its users and keys are

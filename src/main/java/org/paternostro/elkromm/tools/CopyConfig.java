@@ -94,10 +94,10 @@ import org.slf4j.LoggerFactory;
  * panel is checked and its backup is saved, but nothing is written to it and no confirmation
  * (nor console) is needed; the outputs to files are written as usual.
  * <p>
- * {@code -L} sets the amount of data in the outputs: {@value #LEVEL_NO_CREDENTIALS} leaves out the
- * users and the keys, so that they are not in the files and a destination panel keeps its own,
- * {@value #LEVEL_CREDENTIALS} (the default) copies everything. The backup of a destination panel
- * is always complete.
+ * {@code -L} sets the amount of data in the outputs: {@code 0} or {@link Level#NO_CREDENTIALS} leaves
+ * out the users and the keys, so that they are not in the files and a destination panel keeps its
+ * own, {@code 1} or {@link Level#CREDENTIALS} (the default) copies everything. The backup of a
+ * destination panel is always complete.
  * <p>
  * With {@code -d} the packets exchanged with the panels are logged; {@code -d all} logs
  * everything at debug level.
@@ -287,8 +287,8 @@ public class CopyConfig {
     private static final Option CMDLINE_OPT_LEVEL = Option.builder("L")
                             .longOpt("level")
                             .hasArg()
-                            .desc("amount of data copied to the outputs: " + Level.NO_CREDENTIALS.getValue() + " = no credentials (users and keys are left out), "
-                                    + Level.CREDENTIALS.getValue() + " = everything (default); the backup of a destination panel is always complete")
+                            .desc("amount of data copied to the outputs: " + Level.NO_CREDENTIALS + " or " + Level.NO_CREDENTIALS.getValue() + " = no credentials (users and keys are left out), "
+                                    + Level.CREDENTIALS + " or " + Level.CREDENTIALS.getValue() + " = everything (default); the backup of a destination panel is always complete")
                             .type(Integer.class)
                             .get();
     private static final Option CMDLINE_OPT_DEBUG = Option.builder("d")
@@ -614,15 +614,20 @@ public class CopyConfig {
 
         if (cmd.hasOption(CMDLINE_OPT_LEVEL)) {
             try {
-                retval = Level.valueOf(cmd.getParsedOptionValue(CMDLINE_OPT_LEVEL));
-            } catch (ParseException e) {
-                logger.error("Error parsing --" + CMDLINE_OPT_LEVEL.getLongOpt() + " parameter", e);
-                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e.getMessage());
+                retval = Level.valueOf(cmd.getOptionValue(CMDLINE_OPT_LEVEL).toUpperCase());
+            } catch (IllegalArgumentException e) {
+                try {
+                    // an int, so that valueOf(int) is chosen: with a generic result the compiler picks Enum.valueOf(String)
+                    retval = Level.valueOf((int)cmd.getParsedOptionValue(CMDLINE_OPT_LEVEL));
+                } catch (ParseException e2) {
+                    logger.error("Error parsing --" + CMDLINE_OPT_LEVEL.getLongOpt() + " parameter", e2);
+                    printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, e2.getMessage());
+                }
             }
 
             if (retval == null) {
-                logger.error("Wrong level specified, expected " + Level.NO_CREDENTIALS.getValue() + " (no credentials) or " + Level.CREDENTIALS.getValue() + " (everything)");
-                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong level specified, expected " + Level.NO_CREDENTIALS.getValue() + " (no credentials) or " + Level.CREDENTIALS.getValue() + " (everything)");
+                logger.error("Wrong level specified, expected " + Level.NO_CREDENTIALS + " or " + Level.NO_CREDENTIALS.getValue() + " (no credentials), " + Level.CREDENTIALS + " or " + Level.CREDENTIALS.getValue() + " (everything)");
+                printHelpAndExit(options, EXIT_STATUS_WRONG_PARAM, "Wrong level specified, expected " + Level.NO_CREDENTIALS + " or " + Level.NO_CREDENTIALS.getValue() + " (no credentials), " + Level.CREDENTIALS + " or " + Level.CREDENTIALS.getValue() + " (everything)");
             }
         }
 
@@ -630,7 +635,7 @@ public class CopyConfig {
     }
 
     /**
-     * Removes from the model what the level leaves out: at {@link #LEVEL_NO_CREDENTIALS} the users
+     * Removes from the model what the level leaves out: at {@link Level#NO_CREDENTIALS} the users
      * and the keys, so that no output has them and a destination panel keeps its own.
      *
      * @param model the model to change
