@@ -6,6 +6,7 @@ import java.io.PrintWriter;
 import java.util.EnumMap;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Function;
 
 import org.paternostro.elkromm.ElkrommException;
@@ -497,7 +498,8 @@ public class PropertiesWriter extends AbstractStreamWriter implements ModelWrite
 
         property(Config.K_C200B_RESERVED,                                                                                               Config.D_C200B_RESERVED,    ElkrommUtils.bytesToHex(model.c200bParameters.getReserved()));
 
-        Map<C200bParameters.Event,Byte>   ec = model.c200bParameters.getEventCodes();
+        // stable output: the maps in the DTOs are HashMaps
+        Map<C200bParameters.Event,Byte>   ec = new TreeMap<>(model.c200bParameters.getEventCodes());
 
         for (C200bParameters.Event event : ec.keySet()) {
             property(String.format(Config.K_C200B_EVENT_CODES, ElkrommUtils.toCamelCase(event.toString().substring(5))),    Config.D_C200B_EVENT_CODES,  ec.get(event));

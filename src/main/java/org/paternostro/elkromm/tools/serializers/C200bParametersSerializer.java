@@ -1,6 +1,7 @@
 package org.paternostro.elkromm.tools.serializers;
 
 import java.io.IOException;
+import java.util.TreeMap;
 
 import org.paternostro.elkromm.dto.C200bParameters;
 
@@ -25,7 +26,8 @@ public class C200bParametersSerializer extends JsonSerializer<C200bParameters>
         }
         jgen.writeEndArray();
 
-        jgen.writeObjectField("eventCodes", value.getEventCodes());
+        // stable output: the maps in the DTOs are HashMaps
+        jgen.writeObjectField("eventCodes", new TreeMap<>(value.getEventCodes()));
 
         jgen.writeArrayFieldStart("inputCodes");
         for (byte inputCode : value.getInputCodes()) {

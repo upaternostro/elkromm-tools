@@ -39,6 +39,9 @@ public class JSONWriter extends AbstractStreamWriter implements ModelWriter
         // pretty print
         objectMapper.enable(SerializationFeature.INDENT_OUTPUT);
 
+        // stable output: the maps in the DTOs are HashMaps
+        objectMapper.enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS);
+
         objectMapper.writeValue(os, model);
     }
 }
