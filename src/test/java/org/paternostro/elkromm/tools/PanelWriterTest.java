@@ -9,6 +9,7 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
+import java.util.function.Consumer;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -150,5 +151,98 @@ public class PanelWriterTest
         }
 
         assertEquals("Only the areas and partitions should have been written", java.util.Collections.singletonList("setAreasAndPartitions"), setters);
+    }
+
+    /**
+     * Verifies a model read from an emulator with the given configuration, changed by the given
+     * function, against that same emulator.
+     */
+    private List<String> warningsOf(Properties emulatorConfig, Consumer<Model> change) throws Exception
+    {
+        configRule.setProperties(emulatorConfig);
+
+        try (ElkrommFacade facade = EmulatorSupport.openFacade()) {
+            Model       model = new PanelReader(facade).read();
+            PanelWriter writer = new PanelWriter(facade);
+
+            change.accept(model);
+            writer.verify(model);
+
+            return writer.getWarnings();
+        }
+    }
+
+    /** Emulator with four partitions and a user, or a key, on the partitions of the mask. */
+    private static Properties emulatorWithPartitions(String key, int number, int mask)
+    {
+        Properties  properties = new Properties();
+
+        properties.setProperty(Config.K_PARTITIONS, "4");
+        properties.setProperty(String.format(key, number), Integer.toString(mask));
+
+        return properties;
+    }
+
+    private static Consumer<Model> keepOnlyThePartitions(int partitions)
+    {
+        return model -> {
+            model.users = null;
+            model.keys = null;
+            model.areasAndPartitions.setPartitionNum((byte)partitions);
+        };
+    }
+
+    @Test
+    public void testWarnsAboutAUserThatLosesAPartition() throws Exception
+    {
+        // user 5 is on the partitions 1 and 2, and the new configuration has one only
+        List<String>    warnings = warningsOf(emulatorWithPartitions(Config.K_USER_PARTITIONS, 5, 0x03), keepOnlyThePartitions(1));
+
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).startsWith("User 5 "));
+        assertTrue(warnings.get(0), warnings.get(0).contains("[2]"));
+        assertFalse(warnings.get(0), warnings.get(0).contains("no partition left"));
+    }
+
+    @Test
+    public void testWarnsAboutAKeyWithNoPartitionLeft() throws Exception
+    {
+        // key 1 is on the partitions 2 and 3, and the new configuration has one only
+        List<String>    warnings = warningsOf(emulatorWithPartitions(Config.K_KEY_PARTITIONS, 1, 0x06), keepOnlyThePartitions(1));
+
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).startsWith("Key 1 "));
+        assertTrue(warnings.get(0), warnings.get(0).contains("[2, 3]"));
+        assertTrue(warnings.get(0), warnings.get(0).contains("no partition left"));
+    }
+
+    @Test
+    public void testNoWarningForCredentialsOfTheWholeSystem() throws Exception
+    {
+        // the users 1 and 2 have the 0xFF mask by default, and a key with all the partitions is the same
+        Properties  properties = emulatorWithPartitions(Config.K_KEY_PARTITIONS, 1, 0xFF);
+
+        assertEquals(java.util.Collections.emptyList(), warningsOf(properties, keepOnlyThePartitions(1)));
+    }
+
+    @Test
+    public void testNoWarningIfThePartitionsAreKept() throws Exception
+    {
+        Properties  properties = emulatorWithPartitions(Config.K_USER_PARTITIONS, 5, 0x03);
+
+        // four partitions in the model, and the users and keys are left alone
+        assertEquals(java.util.Collections.emptyList(), warningsOf(properties, model -> {
+            model.users = null;
+            model.keys = null;
+        }));
+    }
+
+    @Test
+    public void testNoWarningIfTheCredentialsAreWritten() throws Exception
+    {
+        Properties  properties = emulatorWithPartitions(Config.K_USER_PARTITIONS, 5, 0x03);
+
+        // the users and keys are in the model, so the ones of the panel are overwritten
+        assertEquals(java.util.Collections.emptyList(), warningsOf(properties, model -> model.areasAndPartitions.setPartitionNum((byte)1)));
     }
 }

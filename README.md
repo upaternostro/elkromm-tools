@@ -228,7 +228,11 @@ panel. The run goes through these steps:
    the confirmation on, the tool stops before connecting to the panel, with status 1.
 2. It connects to the destination panel and checks that it can receive the configuration: it
    must have the same expansions, keypads and readers, at the same addresses, as the source,
-   and no partition may be armed. All the differences found are reported together.
+   and no partition may be armed. All the differences found are reported together. If the
+   configuration leaves out the users or the keys (see [Level](#level)), the tool also warns about
+   the users and keys of the panel that are associated to partitions the new configuration does
+   not have, unless they are associated to all of them. A warning does not stop the run: it is
+   logged, and shown again before the confirmation.
 3. It reads the whole configuration of the destination panel and saves it as a backup in
    `~/.elkromm/backups` (or in the directory given with `--backup-dir`), in a file named
    `<host>-before-restore-<yyyyMMdd-HHmmss>.cfg`. The file is readable only by its owner, as it

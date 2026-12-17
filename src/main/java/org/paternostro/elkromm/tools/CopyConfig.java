@@ -915,6 +915,11 @@ public class CopyConfig {
                     throw t;
                 }
 
+                for (String warning : writer.getWarnings()) {
+                    logger.warn(warning);
+                    if (System.console() != null) System.console().printf("Warning: %s\n", warning);
+                }
+
                 if (!cmd.hasOption(CMDLINE_OPT_DST_OVERWRITE) && !cmd.hasOption(CMDLINE_OPT_DRY_RUN)) {
                     System.console().printf("Confirm destination host (" + plantCode + "@" + cmd.getOptionValue(CMDLINE_OPT_DST_HOST) + ":" + portNum  + ") overwrite [y/N]: ");
 

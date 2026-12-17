@@ -3,6 +3,7 @@ package org.paternostro.elkromm.tools.model.actions;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.IntUnaryOperator;
 import java.util.function.ToIntFunction;
@@ -12,6 +13,7 @@ import org.paternostro.elkromm.ElkrommFacade;
 import org.paternostro.elkromm.ElkrommFactory;
 import org.paternostro.elkromm.ElkrommUtils;
 import org.paternostro.elkromm.dto.Checksums;
+import org.paternostro.elkromm.dto.Credential;
 import org.paternostro.elkromm.dto.PeripheralUnits;
 import org.paternostro.elkromm.dto.SystemStatus;
 import org.paternostro.elkromm.serializer.ElkrommSerializer;
@@ -45,6 +47,7 @@ import org.paternostro.elkromm.tools.model.Model;
 public class PanelWriter extends AbstractPanelAction implements ModelWriter
 {
     private Checksums   baseline;
+    private final List<String>  warnings = new ArrayList<>();
 
     /**
      * Creates the writer.
@@ -89,6 +92,8 @@ public class PanelWriter extends AbstractPanelAction implements ModelWriter
     @Override
     public void verify(Model model) throws ElkrommException
     {
+        warnings.clear();
+
         // check peripheral units compatibility between source model and destination panel
         PeripheralUnits dstPu = facade.getPeripheralUnitsAddresses();
         List<String>    errors = new ArrayList<>();
@@ -113,11 +118,76 @@ public class PanelWriter extends AbstractPanelAction implements ModelWriter
             errors.add(String.format("Found %d active partition(s): %s", activePartitions, Arrays.toString(ss.getActivePartitions())));
         }
 
+        checkCredentialPartitions(model);
+
         if (errors.size() > 0) {
             throw new ElkrommException(String.join("; ", errors));
         }
 
         baseline = facade.getChecksums();
+    }
+
+    /**
+     * Returns the warnings of the last {@link #verify(Model)}: the users and the keys of the panel
+     * that the model leaves alone, but that are associated to partitions the new configuration
+     * does not have.
+     *
+     * @return the warnings
+     */
+    @Override
+    public List<String> getWarnings()
+    {
+        return Collections.unmodifiableList(new ArrayList<>(warnings));
+    }
+
+    /**
+     * If the model does not write the users or the keys, the ones on the panel stay as they are:
+     * warns about those associated to partitions that will not exist any more. A credential
+     * associated to all the partitions (the {@code 0xFF} mask, which Hi-Connect shows as associated
+     * to the system) is not affected by the number of partitions, and is not reported.
+     */
+    private void checkCredentialPartitions(Model model) throws ElkrommException
+    {
+        if (model.areasAndPartitions == null) {
+            return;
+        }
+
+        int partitions = model.areasAndPartitions.getPartitionNum();
+
+        if (model.users == null) {
+            checkPartitions("User", facade.getUsers(), partitions);
+        }
+
+        if (model.keys == null) {
+            checkPartitions("Key", facade.getKeys(), partitions);
+        }
+    }
+
+    private void checkPartitions(String what, Credential[] credentials, int partitions)
+    {
+        for (int i = 0; i < credentials.length; i++) {
+            boolean[]       associated = credentials[i].getAssociatedPartitions();
+            List<Integer>   lost = new ArrayList<>();
+            int             kept = 0;
+            boolean         all = true;
+
+            for (int p = 0; p < associated.length; p++) {
+                all &= associated[p];
+
+                if (associated[p]) {
+                    if (p < partitions) {
+                        kept++;
+                    } else {
+                        lost.add(p + 1);
+                    }
+                }
+            }
+
+            if (!all && !lost.isEmpty()) {
+                warnings.add(String.format("%s %d \"%s\" is associated to partition(s) %s, which will not exist%s",
+                        what, i + 1, credentials[i].getName().trim(), lost, kept == 0 ? " (no partition left)" : ""));
+            }
+        }
     }
 
     @FunctionalInterface

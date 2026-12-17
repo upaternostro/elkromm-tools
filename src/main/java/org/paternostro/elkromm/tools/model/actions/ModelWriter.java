@@ -1,6 +1,8 @@
 package org.paternostro.elkromm.tools.model.actions;
 
 import java.io.IOException;
+import java.util.Collections;
+import java.util.List;
 
 import org.paternostro.elkromm.ElkrommException;
 import org.paternostro.elkromm.tools.model.Model;
@@ -29,11 +31,24 @@ public interface ModelWriter {
      * <p>
      * It can be called before {@link #write(Model)}, to refuse a model early; a writer that needs
      * the check may also run it by itself from {@code write()}. All the problems found are
-     * reported together, in the message of the exception.
+     * reported together, in the message of the exception. What is not a problem, but that the user
+     * should know before going on, is reported by {@link #getWarnings()}.
      *
      * @param model the model to verify
      * @throws ElkrommException if the model cannot be written to the destination, or the
      *         destination cannot be read
      */
     default void verify(Model model) throws ElkrommException { }
+
+    /**
+     * Returns the warnings found by the last {@link #verify(Model)}: things that do not prevent the
+     * model from being written, but that the user should know before it is. A writer that has no
+     * warnings to give returns an empty list, which is what this default does.
+     *
+     * @return the warnings, in the order they were found; never {@code null}
+     */
+    default List<String> getWarnings()
+    {
+        return Collections.emptyList();
+    }
 }
